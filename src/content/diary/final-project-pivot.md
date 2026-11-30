@@ -75,4 +75,6 @@ i'll test with at least one person, write down how they read the interaction, an
 
 miniature architecture, warm lit windows, translucent materials, playful kinetic sculpture, expressive characters, minimal industrial design.
 
+visual references below: lit-up miniature apartment models for someone is home, and paper maneki-neko with a raised paw for paw ping.
+
 next step: figure out which object best makes invisible online activity feel real while staying technically simple and nice to look at.
