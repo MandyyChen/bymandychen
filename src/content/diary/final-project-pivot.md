@@ -40,11 +40,22 @@ make digital communication feel more playful, expressive, and emotionally real.
 
 ### references
 
-- **google little signals:** ambient computing objects that share digital information through subtle movement, sound, and shadow. [littlesignals.withgoogle.com](https://littlesignals.withgoogle.com/)
-- **good night lamp, alexandra deschamps-sonsino:** connected house-shaped lamps that share presence across distance through light.
-- **lovebox:** a connected messaging object that turns digital affection into a spinning heart. [en.lovebox.love](https://en.lovebox.love/)
+**google little signals**
+ambient computing objects that share digital information through subtle movement, sound, and shadow. [littlesignals.withgoogle.com](https://littlesignals.withgoogle.com/)
 
-all three show how a simple physical output can carry information and feeling without a screen notification.
+<iframe src="https://www.youtube-nocookie.com/embed/XdSwhyFegF8" title="Google Little Signals" style="width:100%;aspect-ratio:16/9;border:0;" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>
+
+**good night lamp, alexandra deschamps-sonsino**
+connected house-shaped lamps that share presence across distance through light. [goodnightlamp.com](http://goodnightlamp.com/)
+
+<iframe src="https://www.youtube-nocookie.com/embed/FxLsZUTXYEU" title="Good Night Lamp" style="width:100%;aspect-ratio:16/9;border:0;" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>
+
+**lovebox**
+a connected messaging object that turns digital affection into a spinning heart. [en.lovebox.love](https://en.lovebox.love/)
+
+<iframe src="https://www.youtube-nocookie.com/embed/lwgAxlCwpO0" title="Meet Lovebox" style="width:100%;aspect-ratio:16/9;border:0;" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>
+
+all three show how a simple physical output can carry information and feeling without a screen notification. videos are the creators' own, embedded from youtube.
 
 ### shared technical setup
 
