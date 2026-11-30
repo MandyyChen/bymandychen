@@ -1,10 +1,10 @@
 ---
 date: 2026-11-30
-title: final project pivot
+title: week 11
 category: hardware for people
 ---
 
-## final project pivot: making digital presence tangible
+## week 11: making digital presence tangible
 
 my original idea was an interactive mvm lightstick controlled over wi-fi. while working through it, i got more interested in the wireless part itself: how invisible things people do online could turn into something you can see and touch.
 
@@ -38,7 +38,7 @@ make digital communication feel more playful, expressive, and emotionally real.
 - **code:** receive gesture events over websockets. track interaction history and map different gestures and activity levels to different movements.
 - **form:** a small desktop cat inspired by the japanese maneki-neko.
 
-### references
+### reference projects
 
 **google little signals**
 ambient computing objects that share digital information through subtle movement, sound, and shadow. [littlesignals.withgoogle.com](https://littlesignals.withgoogle.com/)
