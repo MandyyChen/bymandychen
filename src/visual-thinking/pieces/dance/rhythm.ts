@@ -1,11 +1,6 @@
 // There is no soundtrack: the viewer's hand is the music.
 // Every time the pointer changes direction that is a beat; the gap between
-// beats is the tempo; how fast it travels is the energy. Drawing a loop is a spin.
-
-export interface RhythmEvents {
-	beat(strength: number): void;
-	spin(dir: 1 | -1): void;
-}
+// beats is the tempo; how fast it travels is the energy.
 
 const MIN_GAP = 0.13; // s between beats
 const REVERSE_SPEED = 260; // px/s needed for a direction change to count
@@ -27,11 +22,8 @@ export class Rhythm {
 	private travelX = 0;
 	private travelY = 0;
 	private lastT = 0;
-	private heading: number | null = null;
-	private turn = 0;
-	private turnClock = 0;
 
-	constructor(private on: RhythmEvents) {}
+	constructor(private onBeat: (strength: number) => void) {}
 
 	move(x: number, y: number, now: number) {
 		if (!this.seen) {
@@ -67,40 +59,16 @@ export class Rhythm {
 			if (s !== this.sy) this.travelY = 0;
 			this.sy = s;
 		}
-
-		// loops: accumulate how far the heading has turned
-		if (this.speed > 380) {
-			const h = Math.atan2(this.vy, this.vx);
-			if (this.heading !== null) {
-				let d = h - this.heading;
-				if (d > Math.PI) d -= Math.PI * 2;
-				if (d < -Math.PI) d += Math.PI * 2;
-				// a reversal is a beat, not a loop
-				if (Math.abs(d) < 1.2) this.turn += d;
-			}
-			this.heading = h;
-			this.turnClock = 0;
-			if (Math.abs(this.turn) > Math.PI * 2.1) {
-				this.on.spin(this.turn > 0 ? 1 : -1);
-				this.turn = 0;
-			}
-		}
 	}
 
-	/** a key press, a tap: an accent from outside the pointer */
-	accent(now: number, strength = 0.8) {
-		this.energy = Math.max(this.energy, strength);
-		this.hit(now, true);
-	}
-
-	private hit(now: number, force = false) {
+	private hit(now: number) {
 		const gap = now - this.lastBeat;
 		if (gap < MIN_GAP) return;
 		if (gap < 1.4) this.tempo += (gap - this.tempo) * 0.35;
 		this.lastBeat = now;
-		const strength = force ? this.energy : Math.min(1.2, this.speed / 1500);
+		const strength = Math.min(1.2, this.speed / 1500);
 		this.energy = Math.max(this.energy, strength * 0.85);
-		this.on.beat(Math.max(strength, 0.25));
+		this.onBeat(Math.max(strength, 0.25));
 	}
 
 	update(dt: number) {
@@ -111,10 +79,5 @@ export class Rhythm {
 		const target = Math.min(1.25, this.speed / 1400);
 		const rate = target > this.energy ? 6 : 0.9;
 		this.energy += (target - this.energy) * Math.min(1, dt * rate);
-		this.turnClock += dt;
-		if (this.turnClock > 0.35) {
-			this.turn *= Math.exp(-dt * 3);
-			this.heading = null;
-		}
 	}
 }

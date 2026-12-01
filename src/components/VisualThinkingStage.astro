@@ -1,13 +1,8 @@
 ---
-// Full-browser stage for one visual thinking artwork. The artwork itself
-// (rendering, interaction, physics) lives in src/visual-thinking/pieces/.
+// The visual thinking wall: every piece hangs here, space slides between them.
+// Each piece (rendering, interaction, physics) lives in src/visual-thinking/pieces/.
 import BaseHead from './BaseHead.astro';
 import { SITE_TITLE } from '../consts';
-
-interface Props {
-	piece: string;
-}
-const { piece } = Astro.props;
 ---
 
 <!doctype html>
@@ -16,8 +11,9 @@ const { piece } = Astro.props;
 		<BaseHead title={`visual thinking — ${SITE_TITLE}`} description="visual thinking" />
 	</head>
 	<body class="vt-body">
-		<main class="vt-stage" data-piece={piece}></main>
+		<main class="vt-stage"></main>
 		<a class="vt-home" href="/" aria-label="back to bymandychen">&larr;</a>
+		<button class="vt-next" type="button" aria-label="next piece">&rarr;</button>
 	</body>
 </html>
 
@@ -46,6 +42,12 @@ const { piece } = Astro.props;
 	.vt-stage.is-ready {
 		opacity: 1;
 	}
+	/* one piece per layer; layers slide along the wall */
+	.vt-layer {
+		position: absolute;
+		inset: 0;
+		overflow: hidden;
+	}
 	/* the whole world inverted. difference against a warm white (not #fff)
 	   turns the cream paper into a neutral black instead of a blue one */
 	.vt-flip {
@@ -72,8 +74,32 @@ const { piece } = Astro.props;
 		transition: opacity 0.2s;
 	}
 	.vt-home:hover,
-	.vt-home:focus-visible {
+	.vt-home:focus-visible,
+	.vt-next:focus-visible {
 		opacity: 1;
+	}
+	/* no space bar on a phone: a quiet way along the wall */
+	.vt-next {
+		display: none;
+		position: fixed;
+		right: 18px;
+		bottom: 14px;
+		z-index: 2;
+		border: 0;
+		background: none;
+		color: #fff;
+		mix-blend-mode: difference;
+		font: inherit;
+		font-size: 18px;
+		line-height: 1;
+		padding: 6px;
+		opacity: 0.55;
+		cursor: pointer;
+	}
+	@media (pointer: coarse) {
+		.vt-next {
+			display: block;
+		}
 	}
 </style>
 
