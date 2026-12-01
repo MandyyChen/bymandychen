@@ -7,6 +7,8 @@ import Page from '../layouts/Page.astro';
 const PORTFOLIO_URL = 'https://mandyychen.com';
 const CATEGORIES = ['hardware for people', 'visual thinking', 'computer vision', 'thoughts', 'memo'];
 const CLICKABLE = new Set(['hardware for people', 'memo']);
+// folders that open their own page instead of an entry list
+const PAGES: Record<string, string> = { 'visual thinking': '/visual-thinking/' };
 const catId = (c: string) => 'cat-' + c.replace(/\s+/g, '-').toLowerCase();
 
 // a folder can show a fixed note instead of an entry list
@@ -88,7 +90,9 @@ const misc = rendered.filter(({ e }) => !used.has(e.id));
 					{
 						folders.map((f) => (
 							<li>
-								{CLICKABLE.has(f.c) ? (
+								{PAGES[f.c] ? (
+									<a href={PAGES[f.c]}>{f.c}</a>
+								) : CLICKABLE.has(f.c) ? (
 									<a href={`#${f.id}`}>{f.c}</a>
 								) : (
 									<span>{f.c}</span>

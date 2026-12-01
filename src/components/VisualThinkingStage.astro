@@ -1,0 +1,84 @@
+---
+// Full-browser stage for one visual thinking artwork. The artwork itself
+// (rendering, interaction, physics) lives in src/visual-thinking/pieces/.
+import BaseHead from './BaseHead.astro';
+import { SITE_TITLE } from '../consts';
+
+interface Props {
+	piece: string;
+}
+const { piece } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<BaseHead title={`visual thinking — ${SITE_TITLE}`} description="visual thinking" />
+	</head>
+	<body class="vt-body">
+		<main class="vt-stage" data-piece={piece}></main>
+		<a class="vt-home" href="/" aria-label="back to bymandychen">&larr;</a>
+	</body>
+</html>
+
+<style is:global>
+	html:has(.vt-body),
+	.vt-body {
+		height: 100%;
+		overflow: hidden;
+		overscroll-behavior: none;
+		background: #e8e6e1;
+	}
+	.vt-body {
+		-webkit-user-select: none;
+		user-select: none;
+		-webkit-tap-highlight-color: transparent;
+	}
+	.vt-stage {
+		position: fixed;
+		inset: 0;
+		max-width: none;
+		margin: 0;
+		padding: 0;
+		opacity: 0;
+		transition: opacity 1.2s ease;
+	}
+	.vt-stage.is-ready {
+		opacity: 1;
+	}
+	/* the whole world inverted. difference against a warm white (not #fff)
+	   turns the cream paper into a neutral black instead of a blue one */
+	.vt-flip {
+		position: absolute;
+		inset: 0;
+		background: #fffdf7;
+		mix-blend-mode: difference;
+		pointer-events: none;
+		clip-path: circle(0px at 50% 50%);
+		transition: clip-path 1.1s cubic-bezier(0.7, 0, 0.2, 1);
+	}
+	.vt-home {
+		position: fixed;
+		top: 14px;
+		left: 18px;
+		z-index: 2;
+		color: #fff;
+		mix-blend-mode: difference;
+		text-decoration: none;
+		font-size: 18px;
+		line-height: 1;
+		padding: 6px;
+		opacity: 0.55;
+		transition: opacity 0.2s;
+	}
+	.vt-home:hover,
+	.vt-home:focus-visible {
+		opacity: 1;
+	}
+</style>
+
+<script>
+	import { boot } from '../visual-thinking/stage';
+	const stage = document.querySelector<HTMLElement>('.vt-stage');
+	if (stage) boot(stage);
+</script>

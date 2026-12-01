@@ -1,0 +1,176 @@
+{
+ "width": 2320.0,
+ "height": 1820.0,
+ "paper": [
+  60.0,
+  60.0,
+  2262.0,
+  1749.0
+ ],
+ "pieces": [
+  {
+   "id": "torso",
+   "parent": null,
+   "pivot": [
+    1180.0,
+    1060.0
+   ],
+   "box": [
+    915.0,
+    651.0,
+    420,
+    699
+   ],
+   "src": "torso.webp"
+  },
+  {
+   "id": "head",
+   "parent": "torso",
+   "pivot": [
+    1120.0,
+    665.0
+   ],
+   "box": [
+    996.0,
+    349.0,
+    548,
+    424
+   ],
+   "src": "head.webp"
+  },
+  {
+   "id": "arm-upper",
+   "parent": "torso",
+   "pivot": [
+    955.0,
+    640.0
+   ],
+   "box": [
+    835.0,
+    417.0,
+    175,
+    243
+   ],
+   "src": "arm-upper.webp"
+  },
+  {
+   "id": "arm-fore",
+   "parent": "arm-upper",
+   "pivot": [
+    935.0,
+    440.0
+   ],
+   "box": [
+    882.0,
+    154.0,
+    229,
+    297
+   ],
+   "src": "arm-fore.webp"
+  },
+  {
+   "id": "arm-out",
+   "parent": "torso",
+   "pivot": [
+    1255.0,
+    795.0
+   ],
+   "box": [
+    1232.0,
+    700.0,
+    403,
+    218
+   ],
+   "src": "arm-out.webp"
+  },
+  {
+   "id": "leg-left",
+   "parent": "torso",
+   "pivot": [
+    1110.0,
+    1320.0
+   ],
+   "box": [
+    715.0,
+    1331.0,
+    768,
+    423
+   ],
+   "src": "leg-left.webp"
+  },
+  {
+   "id": "leg-right",
+   "parent": "torso",
+   "pivot": [
+    1400.0,
+    1300.0
+   ],
+   "box": [
+    1326.0,
+    1186.0,
+    644,
+    568
+   ],
+   "src": "leg-right.webp"
+  }
+ ],
+ "tape": [
+  {
+   "id": "tape-top",
+   "box": [
+    694.0,
+    0.0,
+    1083,
+    167
+   ],
+   "src": "tape-top.webp"
+  },
+  {
+   "id": "tape-bottom",
+   "box": [
+    826.0,
+    1626.0,
+    657,
+    194
+   ],
+   "src": "tape-bottom.webp"
+  }
+ ],
+ "faces": [
+  {
+   "id": "face-left",
+   "pivot": [
+    70.0,
+    1560.0
+   ],
+   "box": [
+    59.0,
+    308.0,
+    538,
+    1278
+   ],
+   "src": "face-left.webp"
+  },
+  {
+   "id": "face-right",
+   "pivot": [
+    2262.0,
+    1190.0
+   ],
+   "box": [
+    1874.0,
+    130.0,
+    394,
+    1050
+   ],
+   "src": "face-right.webp"
+  }
+ ],
+ "ground": [
+  56.0,
+  56.0,
+  2211,
+  1699
+ ],
+ "ground_src": "ground.webp"
+}
