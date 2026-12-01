@@ -1,9 +1,8 @@
 // A black-and-white paper collage: a white dancer between two black profiles.
 // At rest it is exactly the photographed collage. Three things to find:
 //
-//  1. move    — she follows your hand. Each change of direction is a beat, your
-//               pace is her tempo, and every beat leaves an echo of her pose that
-//               flips figure and ground beneath it.
+//  1. move    — she follows your hand. Each change of direction is a beat and
+//               your pace is her tempo.
 //  2. grab    — any part of her lifts off the paper; pose a limb, or pull her
 //               and feel the paper joints spring back.
 //  3. click   — click empty space and figure and ground trade places.
@@ -52,14 +51,6 @@ interface Joint {
 	world: M;
 	p1: [number, number] | null;
 	p2: [number, number] | null;
-}
-
-interface Echo {
-	canvas: HTMLCanvasElement;
-	x: number;
-	y: number;
-	w: number; // device px used
-	h: number;
 }
 
 type Drag =
@@ -151,51 +142,6 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 			if (j !== torso) j.world = mul(j.parent!.world, rotateAbout(j.pivot[0], j.pivot[1], j.theta));
 		}
 	};
-	const extents = (): [number, number, number, number] => {
-		let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-		for (const j of drawn) {
-			const [bx, by, bw, bh] = j.sprite.box;
-			for (const [cx, cy] of [[bx, by], [bx + bw, by], [bx, by + bh], [bx + bw, by + bh]]) {
-				const [x, y] = apply(j.world, cx, cy);
-				x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
-			}
-		}
-		return [x0, y0, x1, y1];
-	};
-
-	// ------------------------------------------------------------------ echoes
-	const MAX_ECHOES = reducedMotion ? 3 : 7;
-	const echoes: Echo[] = [];
-	const pool: HTMLCanvasElement[] = [];
-	let echoDrain = 0;
-	const stamp = () => {
-		const ext = extents();
-		if (!ext.every(Number.isFinite)) return;
-		const pad = 4;
-		// never larger than the screen: an echo is only ever seen on screen
-		const x = Math.floor(clamp(O[0] + ext[0] * S - pad, -surf.width, surf.width * 2));
-		const y = Math.floor(clamp(O[1] + ext[1] * S - pad, -surf.height, surf.height * 2));
-		const w = Math.ceil(clamp((ext[2] - ext[0]) * S + pad * 2, 1, surf.width * 1.5));
-		const h = Math.ceil(clamp((ext[3] - ext[1]) * S + pad * 2, 1, surf.height * 1.5));
-		const dw = Math.ceil(w * surf.dpr);
-		const dh = Math.ceil(h * surf.dpr);
-		const c = (echoes.length >= MAX_ECHOES ? echoes.shift()!.canvas : pool.pop()) ?? document.createElement('canvas');
-		if (c.width < dw || c.height < dh) {
-			c.width = Math.max(c.width, dw);
-			c.height = Math.max(c.height, dh);
-		}
-		const e = c.getContext('2d')!;
-		e.setTransform(1, 0, 0, 1, 0, 0);
-		e.clearRect(0, 0, c.width, c.height);
-		const shift = translate(-x, -y);
-		for (const j of drawn) {
-			setTransform(e, mul(shift, mul(V, j.world)), surf.dpr);
-			const [bx, by, bw, bh] = j.sprite.box;
-			e.drawImage(j.sprite.white, bx, by, bw, bh);
-		}
-		echoes.push({ canvas: c, x, y, w: dw, h: dh });
-		echoDrain = 0;
-	};
 
 	// ------------------------------------------------------------------ rhythm
 	let side = 1;
@@ -204,7 +150,6 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	const rhythm = new Rhythm((strength) => {
 		side = -side;
 		body.vy -= 520 * strength;
-		if (rhythm.energy > 0.28 && strength > 0.3) stamp();
 	});
 
 	// ------------------------------------------------------------------ physics
@@ -291,14 +236,6 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		}
 		updateWorld();
 
-		// ---- echoes drain one by one once the dancing stops
-		if (clock - rhythm.lastBeat > 0.9 && echoes.length) {
-			echoDrain += dt;
-			if (echoDrain > 0.17) {
-				echoDrain = 0;
-				pool.push(echoes.shift()!.canvas);
-			}
-		}
 	};
 
 	// if anything ever blows up numerically, quietly put her back together
@@ -340,15 +277,6 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		const [faceL, faceR, ...tape] = still;
 		drawSprite(faceL, I);
 		drawSprite(faceR, I);
-
-		// echoes flip whatever lies under them: black to white, white to black
-		if (echoes.length) {
-			ctx.setTransform(1, 0, 0, 1, 0, 0);
-			ctx.globalCompositeOperation = 'difference';
-			const d = surf.dpr;
-			for (const e of echoes) ctx.drawImage(e.canvas, 0, 0, e.w, e.h, e.x * d, e.y * d, e.w, e.h);
-			ctx.globalCompositeOperation = 'source-over';
-		}
 
 		// a piece that's picked up casts a shadow; the body lifts everything with it
 		const off = Math.hypot(body.x, body.y);
@@ -457,7 +385,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	addEventListener('pointercancel', onUp);
 
 	// ------------------------------------------------------------------ run
-	if (import.meta.env.DEV) (window as any).__vt = { echoes, rhythm, body, joints, toScreen: (x: number, y: number) => apply(V, x, y) };
+	if (import.meta.env.DEV) (window as any).__vt = { rhythm, body, joints, toScreen: (x: number, y: number) => apply(V, x, y) };
 
 	// a small stir soon after she appears, so it's clear she isn't a picture
 	const stir = reducedMotion
