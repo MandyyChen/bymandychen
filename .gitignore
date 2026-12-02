@@ -24,3 +24,7 @@ pnpm-debug.log*
 .idea/
 
 .vercel
+
+# local agent notes
+CLAUDE.md
+AGENTS.md
