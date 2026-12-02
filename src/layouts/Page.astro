@@ -1,5 +1,6 @@
 ---
 import BaseHead from '../components/BaseHead.astro';
+import Presence from '../components/Presence.astro';
 import { SITE_TITLE, SITE_DESCRIPTION } from '../consts';
 
 interface Props {
@@ -19,5 +20,6 @@ const fullTitle = title ? `${title} — ${SITE_TITLE}` : SITE_TITLE;
 	</head>
 	<body>
 		{bleed ? <slot /> : <main><slot /></main>}
+		<Presence />
 	</body>
 </html>
