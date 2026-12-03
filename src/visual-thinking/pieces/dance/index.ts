@@ -12,7 +12,8 @@
 import type { PieceContext } from '../../types';
 import { createSurface, loop, type Surface } from '../../lib/surface';
 import { type M, mul, translate, rotateAbout, apply, invert, setTransform } from '../../lib/affine';
-import { loadManifest, loadSprite, hits, SHADOW_PAD, type Sprite, type Manifest } from './assets';
+import { loadJSON, loadSprite, hits, SHADOW_PAD, type Sprite } from '../../lib/sprites';
+import type { Manifest } from './assets';
 import { Rhythm } from './rhythm';
 
 const STEP = 1 / 120;
@@ -58,12 +59,12 @@ type Drag =
 	| { kind: 'body'; start: [number, number] };
 
 export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
-	const man: Manifest = await loadManifest(assetBase);
+	const man = await loadJSON<Manifest>(`${assetBase}/manifest.json`);
 	const [ground, ...rest] = await Promise.all([
-		loadSprite(assetBase, man.ground_src, man.ground),
-		...man.pieces.map((p) => loadSprite(assetBase, p.src, p.box)),
-		...man.faces.map((f) => loadSprite(assetBase, f.src, f.box, false)),
-		...man.tape.map((t) => loadSprite(assetBase, t.src, t.box, false)),
+		loadSprite(assetBase, man.ground_src, man.ground, { shadow: true }),
+		...man.pieces.map((p) => loadSprite(assetBase, p.src, p.box, { shadow: true })),
+		...man.faces.map((f) => loadSprite(assetBase, f.src, f.box)),
+		...man.tape.map((t) => loadSprite(assetBase, t.src, t.box)),
 	]);
 	const pieceSprites = rest.slice(0, man.pieces.length);
 	// the faces and tape stay exactly where the collage has them
@@ -255,7 +256,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		ctx.drawImage(s.img, bx, by, bw, bh);
 	};
 	const drawShadow = (s: Sprite, m: M, lift: number) => {
-		if (lift <= 0.01) return;
+		if (lift <= 0.01 || !s.shadow) return;
 		setTransform(ctx, mul(translate(3 + 9 * lift, 5 + 13 * lift), mul(V, m)), surf.dpr);
 		ctx.globalAlpha = 0.32 * lift;
 		const [bx, by, bw, bh] = s.box;
