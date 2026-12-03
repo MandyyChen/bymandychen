@@ -1,4 +1,4 @@
-// A little pink stick figure who lives in the diorama, painted in gouache like
+// A little stick figure who lives in the diorama, brushed in black gouache like
 // everything else on the board. ← → walk, ↑ jumps (twice in the air).
 // Floors are one-way: you land on them from above and can walk off their edge.
 // Left alone in a room for a while, he does that room's thing (see Emote).
@@ -35,11 +35,9 @@ const JUMP = 1560; // one jump clears ~290 art px, a double jump ~580
 const H = 205; // figure height, art px
 const HEAD = H * 0.11;
 
-// gouache: a bright pink body, streaked lighter and darker, on a cut-paper edge
-const PAINT = '#ee4b86';
-const LIGHT = '#f77fa6';
-const DEEP = '#cf336c';
-const PAPER = '#f3eee3';
+// black gouache, a little warmer in places where the paint is thinner
+const INK = '#151413';
+const INK_WARM = '#26221f';
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const ease = (k: number) => k * k * (3 - 2 * k);
@@ -271,92 +269,141 @@ export class Walker {
 		const g = cv.getContext('2d')!;
 		g.setTransform(1, 0, 0, 1, 0, 0);
 		g.clearRect(0, 0, cw, ch);
-		g.setTransform(S * dpr, 0, 0, S * dpr, -bx * S * dpr, -by * S * dpr);
+		const art: [number, number, number, number, number, number] = [S * dpr, 0, 0, S * dpr, -bx * S * dpr, -by * S * dpr];
+		g.setTransform(...art);
 		g.lineCap = 'round';
 		g.lineJoin = 'round';
 
-		const body = new Path2D();
-		for (const [knee, foot] of p.legs) {
-			body.moveTo(p.hip[0], p.hip[1]);
-			body.lineTo(knee[0], knee[1]);
-			body.lineTo(foot[0], foot[1]);
-		}
-		body.moveTo(p.hip[0], p.hip[1]);
-		body.lineTo(p.neck[0], p.neck[1]);
+		// every limb is one brush stroke
 		const sh: P = [p.neck[0], p.neck[1] + 12];
-		for (const [elbow, hand] of p.arms) {
-			body.moveTo(sh[0], sh[1]);
-			body.lineTo(elbow[0], elbow[1]);
-			body.lineTo(hand[0], hand[1]);
-		}
-		const head = new Path2D();
-		head.arc(p.head[0], p.head[1], HEAD, 0, Math.PI * 2);
-		const cup = p.cup ? cupPath(p.cup, this.face) : null;
+		const strokes: [P, P][] = [[p.hip, p.neck]];
+		for (const [knee, foot] of p.legs) strokes.push([p.hip, knee], [knee, foot]);
+		for (const [elbow, hand] of p.arms) strokes.push([sh, elbow], [elbow, hand]);
+		strokes.forEach(([a, b], i) => brush(g, a, b, 13, i * 17 + 3));
+		dab(g, p.head, HEAD + 1, 91);
 
-		// the paint: a solid pass, then a lighter and a darker stroke a little off, like a brush
-		g.strokeStyle = PAINT;
-		g.fillStyle = PAINT;
-		g.lineWidth = 14;
-		g.stroke(body);
-		g.fill(head);
-		g.save();
-		g.globalAlpha = 0.55;
-		g.translate(1.6, -1.2);
-		g.strokeStyle = LIGHT;
-		g.lineWidth = 7;
-		g.stroke(body);
-		g.restore();
-		g.save();
-		g.globalAlpha = 0.4;
-		g.translate(-1.4, 1.8);
-		g.strokeStyle = DEEP;
-		g.lineWidth = 5;
-		g.stroke(body);
-		g.restore();
-		// brush texture from the red room's wall, only on the paint
-		const art: [number, number, number, number, number, number] = [S * dpr, 0, 0, S * dpr, -bx * S * dpr, -by * S * dpr];
+		// a faint sheen from the wall's brush texture, so the black isn't flat
 		if (this.texture) {
-			const k = dpr * 1.3; // big enough to read as brush streaks, not grain
+			const k = dpr * 1.6;
 			g.globalCompositeOperation = 'source-atop';
+			g.globalAlpha = 0.22;
 			g.setTransform(k, 0, 0, k, 0, 0);
 			g.fillStyle = this.texture;
 			g.fillRect(0, 0, cw / k, ch / k);
+			g.globalAlpha = 1;
+			g.globalCompositeOperation = 'source-over';
+			g.setTransform(...art);
 		}
-		g.setTransform(...art);
 
-		// the cup, painted on top
-		g.globalCompositeOperation = 'source-over';
-		if (cup) {
-			g.fillStyle = PAPER;
+		// the coffee cup, painted on top
+		if (p.cup) {
+			const cup = cupPath(p.cup, this.face);
+			g.fillStyle = '#efe9dd';
 			g.fill(cup);
-			g.strokeStyle = '#8a8478';
-			g.lineWidth = 2.5;
+			g.strokeStyle = INK;
+			g.lineWidth = 3;
 			g.stroke(cup);
-			const [cx, cy] = p.cup!;
+			const [cx, cy] = p.cup;
 			g.fillStyle = '#6b4630'; // coffee
 			g.fillRect(cx - 11, cy - 15, 22, 4);
 		}
-
-		// the cut-paper edge, slipped in behind everything
-		g.globalCompositeOperation = 'destination-over';
-		g.strokeStyle = PAPER;
-		g.fillStyle = PAPER;
-		g.lineWidth = 24;
-		g.stroke(body);
-		g.lineWidth = 11;
-		g.stroke(head);
-		g.fill(head);
-		if (cup) {
-			g.lineWidth = 10;
-			g.stroke(cup);
-		}
-		g.globalCompositeOperation = 'source-over';
 
 		const sx = V[0] * bx + V[4];
 		const sy = V[3] * by + V[5];
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
 		ctx.drawImage(cv, Math.round(sx * dpr), Math.round(sy * dpr));
 	}
+}
+
+// the same "random" every frame for the same stroke, so the brush marks hold still
+const rand = (seed: number) => {
+	const s = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+	return s - Math.floor(s);
+};
+
+/** a gouache stroke from a to b: solid in the middle, the outer bristles running
+ *  dry into broken, ragged marks along the edges and at the ends */
+function brush(g: CanvasRenderingContext2D, a: P, b: P, width: number, seed: number) {
+	const dx = b[0] - a[0];
+	const dy = b[1] - a[1];
+	const len = Math.hypot(dx, dy) || 1;
+	const nx = -dy / len;
+	const ny = dx / len;
+	const ux = dx / len;
+	const uy = dy / len;
+	const bristles = 8;
+	for (let i = 0; i < bristles; i++) {
+		const r = (k: number) => rand(seed * 31 + i * 7 + k);
+		const t = i / (bristles - 1) - 0.5;
+		const edge = Math.abs(t) * 2; // 0 in the middle of the stroke, 1 at its edge
+		const across = t * width * (0.78 + r(1) * 0.2);
+		const w = width * (0.26 + r(2) * 0.14);
+		const s0 = -width * 0.1 + r(3) * width * (0.15 + edge * 0.5);
+		const s1 = len + width * 0.15 - r(4) * width * (0.15 + edge * 0.6);
+		const bend = (r(5) - 0.5) * width * 0.25;
+		const at = (u: number): P => {
+			// along the stroke with a slight bow, like a hand-pulled brush
+			const s = s0 + (s1 - s0) * u;
+			const off = across + bend * 4 * u * (1 - u);
+			return [a[0] + ux * s + nx * off, a[1] + uy * s + ny * off];
+		};
+		g.strokeStyle = r(7) < 0.15 ? INK_WARM : INK;
+		g.lineWidth = w;
+		if (edge < 0.55) {
+			// the loaded middle of the brush: one unbroken pull
+			g.globalAlpha = 1;
+			const [x0, y0] = at(0);
+			const [xm, ym] = at(0.5);
+			const [x1, y1] = at(1);
+			g.beginPath();
+			g.moveTo(x0, y0);
+			g.quadraticCurveTo(2 * xm - (x0 + x1) / 2, 2 * ym - (y0 + y1) / 2, x1, y1);
+			g.stroke();
+		} else {
+			// the edge of the brush runs dry: long thin streaks, now and then a break
+			const steps = Math.max(2, Math.round((s1 - s0) / (width * 2.2)));
+			for (let k = 0; k < steps; k++) {
+				if (rand(seed * 13 + i * 101 + k) < 0.2) continue;
+				const u0 = k / steps + rand(seed + i * 9 + k) * 0.15 / steps;
+				const u1 = Math.min(1, (k + 0.75 + rand(seed + i * 5 + k * 3) * 0.4) / steps);
+				const [x0, y0] = at(u0);
+				const [x1, y1] = at(u1);
+				g.globalAlpha = 0.8 + rand(seed * 7 + k) * 0.2;
+				g.lineWidth = w * (0.35 + rand(seed * 3 + i + k) * 0.35);
+				g.beginPath();
+				g.moveTo(x0, y0);
+				g.lineTo(x1, y1);
+				g.stroke();
+			}
+		}
+	}
+	g.globalAlpha = 1;
+}
+
+/** the head: a round dab of paint, built from a few uneven rings */
+function dab(g: CanvasRenderingContext2D, c: P, r: number, seed: number) {
+	g.fillStyle = INK;
+	g.beginPath();
+	const n = 22;
+	for (let i = 0; i <= n; i++) {
+		const t = (i / n) * Math.PI * 2;
+		const rr = r * (0.9 + rand(seed + (i % n)) * 0.2);
+		const x = c[0] + Math.cos(t) * rr;
+		const y = c[1] + Math.sin(t) * rr;
+		if (i === 0) g.moveTo(x, y);
+		else g.lineTo(x, y);
+	}
+	g.fill();
+	// a couple of lighter swirls inside, like the brush going round
+	for (let k = 0; k < 2; k++) {
+		g.globalAlpha = 0.25;
+		g.strokeStyle = INK_WARM;
+		g.lineWidth = 2.2;
+		g.beginPath();
+		g.arc(c[0] + (rand(seed + 40 + k) - 0.5) * 3, c[1] + (rand(seed + 50 + k) - 0.5) * 3, r * (0.45 + k * 0.25), rand(seed + 60 + k) * 6, rand(seed + 60 + k) * 6 + 2.4);
+		g.stroke();
+	}
+	g.globalAlpha = 1;
 }
 
 function cupPath([x, y]: P, f: number) {

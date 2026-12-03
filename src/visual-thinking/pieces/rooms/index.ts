@@ -7,7 +7,7 @@
 //               and everything dims.
 //  2. click   — a room's light switches on; the glow runs down the wire to it.
 //               At night that's the only light there is.
-//  3. ← → ↑   — (experiment) a little gouache-pink stick figure walks and hops (↑↑ double
+//  3. ← → ↑   — (experiment) a little black-gouache stick figure walks and hops (↑↑ double
 //               jumps) through the rooms; the day follows them and their room lights up.
 //               Left alone for a few seconds he has coffee at the table, sits on the
 //               bathroom blocks, waves at the sky outside, and dances in the bedroom.
@@ -384,7 +384,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		}
 		ctx.globalCompositeOperation = 'source-over';
 
-		// drawn after the night falls, so he stays bright in the dark
+		// drawn over the night, like the lit rooms
 		walker.draw(ctx, V, surf.dpr);
 	};
 
