@@ -88,6 +88,13 @@ export class Walker {
 		return true;
 	}
 
+	/** a small hop of his own accord (doesn't count as being moved) */
+	hop() {
+		if (!this.grounded) return;
+		this.vy = -820;
+		this.grounded = false;
+	}
+
 	step(dt: number, floors: Floor[], minX: number, maxX: number) {
 		this.clock += dt;
 		let want = (this.right ? 1 : 0) - (this.left ? 1 : 0);
