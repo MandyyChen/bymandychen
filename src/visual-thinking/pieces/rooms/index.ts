@@ -63,29 +63,32 @@ const NIGHT_THROUGH_LIT: Record<string, number> = { outside: 0.25 };
 // where the stick figure can stand (art px, traced on the flattened board):
 // the room floors, the three white steps, and the bottom of the board
 const FLOORS: Floor[] = [
-	{ x0: 340, x1: 1060, y: 1080 }, // red room
-	{ x0: 1185, x1: 1855, y: 1595 }, // blue room
-	{ x0: 1176, x1: 1262, y: 1622 }, // steps
-	{ x0: 1035, x1: 1200, y: 1722 },
-	{ x0: 936, x1: 1095, y: 1870 },
-	{ x0: 315, x1: 1080, y: 2334 }, // outside
-	{ x0: 880, x1: 1830, y: 3135 }, // yellow room
-	{ x0: 110, x1: 2000, y: 3250 }, // the board's bottom edge
+	{ x0: 380, x1: 1240, y: 1320 }, // red room
+	{ x0: 1430, x1: 2130, y: 1820 }, // blue room
+	{ x0: 1280, x1: 1460, y: 1950 }, // the white steps under the bathroom
+	{ x0: 1150, x1: 1295, y: 2104 },
+	{ x0: 450, x1: 1265, y: 2722 }, // outside
+	{ x0: 1080, x1: 2120, y: 3700 }, // yellow room
+	{ x0: 140, x1: 2390, y: 3870 }, // the board's bottom edge
 	// stepping stones back up: the bedroom's roof and two of the green circuit pieces
-	{ x0: 995, x1: 1940, y: 2600 }, // yellow room roof
-	{ x0: 1165, x1: 1320, y: 2214 }, // small circuit piece
-	{ x0: 1235, x1: 1470, y: 1965 }, // long circuit piece
+	{ x0: 1130, x1: 2240, y: 3096, fromBelow: true }, // yellow room roof: climb out onto it, fall through it in
+	{ x0: 1375, x1: 1530, y: 2665 }, // small circuit piece
+	{ x0: 1460, x1: 1745, y: 2365 }, // long circuit piece
 ];
+// the figure was designed on a lower-resolution photo of the board; this is how much
+// bigger everything is here, so he keeps the same size and feel relative to the rooms
+const UNIT = 2250 / 1900;
+
 // what he does when left alone in each room for a few seconds
 const EMOTE_AFTER = 3;
 const EMOTES: Record<string, Emote> = {
-	red: { kind: 'coffee', x: 905, face: -1 }, // at the table
-	blue: { kind: 'sit', x: 1745, face: -1, seat: 92 }, // on the stack of white blocks
+	red: { kind: 'coffee', x: 1100, face: -1 }, // at the table
+	blue: { kind: 'sit', x: 2025, face: -1, seat: 95 / UNIT }, // on the stack of white blocks
 	outside: { kind: 'wave', face: 1 }, // at the sky
 	yellow: { kind: 'dance' },
 };
 const DAY_FROM = FLOORS[0].y;
-const DAY_TO = FLOORS[6].y;
+const DAY_TO = FLOORS[5].y;
 
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const ramp = (stops: [number, string][], t: number): [number, number, number] => {
@@ -212,7 +215,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 
 
 	// the little person: their day follows where they are, and their room lights up
-	const walker = new Walker(950, FLOORS[0].y, brush);
+	const walker = new Walker(1150, FLOORS[0].y, brush, UNIT);
 	let home: Room | null = null;
 	const roomOf = (x: number, y: number) =>
 		rooms.find((r) => {
@@ -221,15 +224,15 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		}) ?? null;
 
 	const step = (dt: number) => {
-		walker.step(dt, FLOORS, 130, 1985);
+		walker.step(dt, FLOORS, 150, 2380);
 		if (!walker.emote && walker.still > EMOTE_AFTER) {
-			const r = roomOf(walker.x, walker.y - 60);
+			const r = roomOf(walker.x, walker.y - 60 * UNIT);
 			if (r && EMOTES[r.id]) walker.emote = EMOTES[r.id];
 		}
 		// the day is wherever he is
 		goal = 0.1 + 0.9 * clamp((walker.y - DAY_FROM) / (DAY_TO - DAY_FROM), 0, 1);
 		if (walker.moved) {
-			const here = walker.grounded ? roomOf(walker.x, walker.y - 60) : home;
+			const here = walker.grounded ? roomOf(walker.x, walker.y - 60 * UNIT) : home;
 			if (here !== home) {
 				if (home) home.on = false;
 				if (here) here.on = true;
@@ -239,7 +242,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		t = smooth(t, goal, Math.min(1, dt * 1.6));
 
 		// the view keeps him a little below the middle; looking around drifts back once he moves
-		const follow = clamp(oy0 + (walker.y - 100) * S - surf.height * 0.58, 0, pan);
+		const follow = clamp(oy0 + (walker.y - 100 * UNIT) * S - surf.height * 0.58, 0, pan);
 		if (!walker.grounded || Math.abs(walker.vx) > 30) peek *= Math.exp(-dt * 2.5);
 		peek = clamp(peek, -follow, pan - follow);
 		cam = smooth(cam, follow + peek, Math.min(1, dt * 5));
@@ -332,7 +335,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 
 		// drawn over the night, like the lit rooms. On a small screen the whole board is
 		// tiny, so he's drawn bigger (around his feet) to stay findable: looks only, same physics
-		const k = clamp(64 / (205 * S), 1, 2.2);
+		const k = clamp(64 / (205 * UNIT * S), 1, 2.2);
 		walker.draw(ctx, mul(V, [k, 0, 0, k, walker.x * (1 - k), walker.y * (1 - k)]), surf.dpr);
 	};
 
@@ -451,7 +454,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 				if (!walker.moved) walker.hop();
 			}, 1500);
 
-	cam = clamp(oy0 + (walker.y - 100) * S - surf.height * 0.58, 0, pan);
+	cam = clamp(oy0 + (walker.y - 100 * UNIT) * S - surf.height * 0.58, 0, pan);
 	const stop = loop((dt) => {
 		step(dt);
 		render();

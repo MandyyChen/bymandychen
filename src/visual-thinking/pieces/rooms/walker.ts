@@ -8,6 +8,9 @@ export interface Floor {
 	x0: number;
 	x1: number;
 	y: number;
+	/** only catches him if he came up to it from below (a roof: you can climb onto it from
+	 *  inside the room, but falling from above you drop through it into the room) */
+	fromBelow?: boolean;
 }
 
 /** what he gets up to when left alone; `x` is where he goes to do it, `face` which way he looks */
@@ -54,6 +57,7 @@ export class Walker {
 	still = 0;
 	emote: Emote | null = null;
 	private jumps = 2;
+	private groundY: number; // the last floor he stood on
 	private left = false;
 	private right = false;
 	private stride = 0;
@@ -62,7 +66,12 @@ export class Walker {
 	private canvas = document.createElement('canvas');
 	private texture: CanvasPattern | null = null;
 
-	constructor(x: number, y: number, brush?: HTMLImageElement) {
+	/** art px per "figure unit": lets the same little person live in a photo of any resolution */
+	private u: number;
+
+	constructor(x: number, y: number, brush?: HTMLImageElement, unit = 1) {
+		this.u = unit;
+		this.groundY = y;
 		this.x = x;
 		this.y = y;
 		if (brush) this.texture = this.canvas.getContext('2d')!.createPattern(brush, 'repeat');
@@ -74,7 +83,7 @@ export class Walker {
 		else if (key === 'ArrowRight') this.right = down;
 		else if (key === 'ArrowUp') {
 			if (down && this.jumps > 0) {
-				this.vy = -JUMP;
+				this.vy = -JUMP * this.u;
 				this.grounded = false;
 				this.jumps--;
 			}
@@ -91,7 +100,7 @@ export class Walker {
 	/** a small hop of his own accord (doesn't count as being moved) */
 	hop() {
 		if (!this.grounded) return;
-		this.vy = -820;
+		this.vy = -820 * this.u;
 		this.grounded = false;
 	}
 
@@ -101,25 +110,27 @@ export class Walker {
 		// walking over to where the emote happens
 		const goTo = this.emote?.x;
 		let arrived = true;
-		if (!want && goTo !== undefined && this.grounded && Math.abs(goTo - this.x) > 8) {
+		if (!want && goTo !== undefined && this.grounded && Math.abs(goTo - this.x) > 8 * this.u) {
 			want = Math.sign(goTo - this.x);
 			arrived = false;
 		}
-		const speed = arrived ? WALK : WALK * 0.55;
+		const speed = (arrived ? WALK : WALK * 0.55) * this.u;
 		if (want) this.face = want > 0 ? 1 : -1;
 		else if (this.emote?.face && arrived) this.face = this.emote.face;
 		this.vx += (want * speed - this.vx) * Math.min(1, dt * (this.grounded ? 14 : 4));
 
 		const prevY = this.y;
-		this.vy += G * dt;
+		this.vy += G * this.u * dt;
 		this.x = Math.min(maxX, Math.max(minX, this.x + this.vx * dt));
 		this.y += this.vy * dt;
 
 		this.grounded = false;
 		if (this.vy >= 0) {
 			for (const f of floors) {
+				if (f.fromBelow && this.groundY <= f.y) continue;
 				if (this.x >= f.x0 && this.x <= f.x1 && prevY <= f.y + 1 && this.y >= f.y) {
 					this.y = f.y;
+					this.groundY = f.y;
 					this.vy = 0;
 					this.grounded = true;
 					this.jumps = 2;
@@ -127,19 +138,22 @@ export class Walker {
 				}
 			}
 		}
-		if (this.grounded) this.stride += (Math.abs(this.vx) * dt) / 55;
-		const resting = this.grounded && !this.left && !this.right && Math.abs(this.vx) < 15;
+		if (this.grounded) this.stride += (Math.abs(this.vx) * dt) / (55 * this.u);
+		const resting = this.grounded && !this.left && !this.right && Math.abs(this.vx) < 15 * this.u;
 		this.still = resting ? this.still + dt : 0;
 		this.settle = this.emote && arrived && resting ? Math.min(1, this.settle + dt * 2.5) : 0;
 	}
 
 	// ------------------------------------------------------------------ poses
 	private pose(): Pose {
-		const { x, y, face: f, clock: c } = this;
-		const moving = this.grounded && Math.abs(this.vx) > 40;
+		const { face: f, clock: c } = this;
+		const x = this.x / this.u;
+		const y = this.y / this.u;
+		const vx = this.vx / this.u;
+		const moving = this.grounded && Math.abs(vx) > 40;
 		const swing = moving ? Math.sin(this.stride) : 0;
 		const bob = moving ? Math.abs(Math.cos(this.stride)) * 6 : Math.sin(c * 2) * 1.5;
-		const lean = (this.vx / WALK) * 0.08 * H * 0.3;
+		const lean = (vx / WALK) * 0.08 * H * 0.3;
 
 		// standing / walking / mid-air
 		const hipY = y - H * 0.46 - bob;
@@ -168,7 +182,9 @@ export class Walker {
 	}
 
 	private emotePose(e: Emote, c: number): Pose {
-		const { x, y, face: f } = this;
+		const f = this.face;
+		const x = this.x / this.u;
+		const y = this.y / this.u;
 		const stand = (hipDy = 0, sway = 0): Pick<Pose, 'hip' | 'neck' | 'head'> => {
 			const hip: P = [x + sway, y - H * 0.46 + hipDy];
 			const neck: P = [x + sway * 1.6, y - H * 0.84 + hipDy];
@@ -260,10 +276,12 @@ export class Walker {
 	/** V maps art px to css px: [S, 0, 0, S, ox, oy] */
 	draw(ctx: CanvasRenderingContext2D, V: number[], dpr: number) {
 		const p = this.pose();
+		// poses are in figure units; scale them up to art px
+		V = [V[0] * this.u, V[1] * this.u, V[2] * this.u, V[3] * this.u, V[4], V[5]];
 		const S = V[0];
 		const pad = 110;
-		const bx = this.x - pad;
-		const by = this.y - H - pad * 0.6;
+		const bx = this.x / this.u - pad;
+		const by = this.y / this.u - H - pad * 0.6;
 		const bw = pad * 2;
 		const bh = H + pad;
 		const cw = Math.ceil(bw * S * dpr);
