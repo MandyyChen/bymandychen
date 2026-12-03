@@ -5,7 +5,7 @@
 //  1. scroll  — walk down the board and the day goes by: the windows go from dawn
 //               to noon to sunset to night, the sun's shadows swing across the board,
 //               and everything dims.
-//  2. click   — a room's light switches on; the glow runs down the wire to it.
+//  2. click   — a room's light switches on (click again to switch it off).
 //               At night that's the only light there is.
 //  3. ← → ↑   — (experiment) a little black-gouache stick figure walks and hops (↑↑ double
 //               jumps) through the rooms; the day follows them and their room lights up.
@@ -38,7 +38,6 @@ interface Room {
 	tint: HTMLCanvasElement; // sky colour, shaped like its windows
 	outside: HTMLCanvasElement; // sky under the world's light: windows of a lit room stay dark at night
 	center: [number, number];
-	wireAt: number; // distance along the wire where it reaches this room
 	on: boolean;
 	lit: number;
 	lift: number;
@@ -121,18 +120,6 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		loadImg('gouache.webp'),
 	]);
 
-	// ------------------------------------------------------------------ the wire
-	const wire = man.wire;
-	const along: number[] = [0];
-	for (let i = 1; i < wire.length; i++) {
-		along.push(along[i - 1] + Math.hypot(wire[i][0] - wire[i - 1][0], wire[i][1] - wire[i - 1][1]));
-	}
-	const wirePoint = (d: number): [number, number] => {
-		let i = 1;
-		while (i < wire.length - 1 && along[i] < d) i++;
-		const k = clamp((d - along[i - 1]) / (along[i] - along[i - 1] || 1), 0, 1);
-		return [smooth(wire[i - 1][0], wire[i][0], k), smooth(wire[i - 1][1], wire[i][1], k)];
-	};
 
 	// ------------------------------------------------------------------ rooms
 	const rooms: Room[] = man.rooms.map((r, i) => {
@@ -164,7 +151,6 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 			tint,
 			outside,
 			center: [r.box[0] + w / 2, r.box[1] + h / 2],
-			wireAt: along[r.wire],
 			on: false,
 			lit: 0,
 			lift: 0,
@@ -229,8 +215,6 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	let born = performance.now() / 1000;
 	const view = (): M => [S, 0, 0, S, ox, oy0 - t * pan];
 
-	// the light running down the wire towards a room
-	let pulse: { room: Room; d: number } | null = null;
 
 	// the little person: their day follows where they are, and their room lights up
 	const walker = new Walker(950, FLOORS[0].y, brush);
@@ -255,20 +239,12 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 			const here = walker.grounded ? roomOf(walker.x, walker.y - 60) : home;
 			if (here !== home) {
 				if (home) home.on = false;
-				if (pulse && pulse.room === home) pulse = null; // they left before the light got there
-				if (here && !here.on && pulse?.room !== here) pulse = { room: here, d: 0 };
+				if (here) here.on = true;
 				home = here;
 			}
 		}
 		t = smooth(t, goal, Math.min(1, dt * 4));
 
-		if (pulse) {
-			pulse.d += dt * 2200;
-			if (pulse.d >= pulse.room.wireAt) {
-				pulse.room.on = true;
-				pulse = null;
-			}
-		}
 		for (const r of rooms) {
 			r.lit = smooth(r.lit, r.on ? 1 : 0, Math.min(1, dt * (r.on ? 3 : 5)));
 			r.lift = smooth(r.lift, r === hover ? 1 : 0, Math.min(1, dt * 12));
@@ -365,23 +341,6 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 			ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
 		}
 
-		// the glow on its way down the wire (it goes dark where the wire runs behind a room)
-		if (pulse) {
-			ctx.setTransform(surf.dpr, 0, 0, surf.dpr, 0, 0);
-			for (let k = 0; k < 16; k++) {
-				const d = pulse.d - k * 16;
-				if (d < 0) break;
-				const [ax, ay] = wirePoint(d);
-				if (rooms.some((r) => hits(r.sprite, ax, ay))) continue;
-				const [x, y] = apply(V, ax, ay);
-				const rad = Math.max(3, 34 * S) * (1 - k / 20);
-				const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
-				g.addColorStop(0, `rgba(255,214,150,${0.9 * (1 - k / 16)})`);
-				g.addColorStop(1, 'rgba(255,170,80,0)');
-				ctx.fillStyle = g;
-				ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
-			}
-		}
 		ctx.globalCompositeOperation = 'source-over';
 
 		// drawn over the night, like the lit rooms
@@ -427,12 +386,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		if (!press || ev.pointerId !== press.id) return;
 		const r = press.room;
 		if (r && !press.moved && roomAt(ev.clientX, ev.clientY) === r) {
-			if (r.on || pulse?.room === r) {
-				r.on = false;
-				if (pulse?.room === r) pulse = null;
-			} else {
-				pulse = { room: r, d: 0 };
-			}
+			r.on = !r.on;
 		}
 		press = null;
 	};
