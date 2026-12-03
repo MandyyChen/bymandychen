@@ -10,12 +10,11 @@
 //  wait     left alone for a few seconds he has coffee at the table, sits on the
 //           bathroom blocks, waves at the sky outside, and dances in the bedroom.
 //  look     scroll or drag to look around the board; the view comes back to him.
-//  click    a room's light switches on or off.
 
 import type { PieceContext } from '../../types';
 import { createSurface, loop, type Surface } from '../../lib/surface';
-import { type M, mul, apply, invert, setTransform } from '../../lib/affine';
-import { loadJSON, loadSprite, hits, SHADOW_PAD, type Sprite, type Box } from '../../lib/sprites';
+import { type M, mul, apply, setTransform } from '../../lib/affine';
+import { loadJSON, loadSprite, SHADOW_PAD, type Sprite, type Box } from '../../lib/sprites';
 import { Walker, type Floor, type Emote } from './walker';
 
 interface Manifest {
@@ -38,7 +37,6 @@ interface Room {
 	center: [number, number];
 	on: boolean;
 	lit: number;
-	lift: number;
 }
 
 const WALL = '#e8e6e1';
@@ -151,7 +149,6 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 			center: [r.box[0] + w / 2, r.box[1] + h / 2],
 			on: false,
 			lit: 0,
-			lift: 0,
 		};
 	});
 	const fill = (c: HTMLCanvasElement, sky: HTMLImageElement, colour: string) => {
@@ -249,7 +246,6 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 
 		for (const r of rooms) {
 			r.lit = smooth(r.lit, r.on ? 1 : 0, Math.min(1, dt * (r.on ? 3 : 5)));
-			r.lift = smooth(r.lift, r === hover ? 1 : 0, Math.min(1, dt * 12));
 		}
 	};
 
@@ -257,11 +253,6 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	const draw = (img: CanvasImageSource, box: Box, m: M) => {
 		setTransform(ctx, m, surf.dpr);
 		ctx.drawImage(img, box[0], box[1], box[2], box[3]);
-	};
-	const lifted = (r: Room, V: M): M => {
-		const s = 1 + 0.014 * r.lift;
-		const [x, y] = r.center;
-		return mul(V, [s, 0, 0, s, x - s * x, y - s * y]);
 	};
 
 	const render = () => {
@@ -294,22 +285,16 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 			ctx.globalAlpha = 1;
 		}
 
-		// the rooms; the one under the hand lifts a little off the board
+		// the rooms
 		for (const r of rooms) {
-			if (r.lift > 0.01) {
-				const [bx, by, bw, bh] = r.sprite.box;
-				ctx.globalAlpha = 0.25 * r.lift;
-				draw(r.sprite.shadow!, [bx - SHADOW_PAD + 4, by - SHADOW_PAD + 10, bw + SHADOW_PAD * 2, bh + SHADOW_PAD * 2], V);
-				ctx.globalAlpha = 1;
-			}
-			draw(r.sprite.img, r.sprite.box, lifted(r, V));
+			draw(r.sprite.img, r.sprite.box, V);
 		}
 
 		// what's outside the windows follows the sky
 		const amb = ramp(AMBIENT, t);
 		retint(ramp(SKY, t), amb);
 		ctx.globalCompositeOperation = 'multiply';
-		for (const r of rooms) draw(r.tint, r.sprite.box, lifted(r, V));
+		for (const r of rooms) draw(r.tint, r.sprite.box, V);
 
 		// daylight over everything
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -322,11 +307,11 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		for (const r of rooms) {
 			if (r.lit < 0.01) continue;
 			ctx.globalAlpha = Math.min(1, r.lit * (0.18 + 0.8 * dark) * (r.id in NIGHT_THROUGH_LIT ? 1.25 : 1));
-			draw(r.warm, r.sprite.box, lifted(r, V));
+			draw(r.warm, r.sprite.box, V);
 			ctx.globalAlpha = 1;
 			ctx.globalCompositeOperation = 'multiply';
 			ctx.globalAlpha = NIGHT_THROUGH_LIT[r.id] ?? 1;
-			draw(r.outside, r.sprite.box, lifted(r, V));
+			draw(r.outside, r.sprite.box, V);
 			ctx.globalAlpha = 1;
 			ctx.globalCompositeOperation = 'source-over';
 		}
@@ -352,18 +337,12 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	};
 
 	// ------------------------------------------------------------------ input
-	let hover: Room | null = null;
-	const roomAt = (cx: number, cy: number): Room | null => {
-		const [ax, ay] = apply(invert(view()), cx, cy);
-		for (let i = rooms.length - 1; i >= 0; i--) if (hits(rooms[i].sprite, ax, ay)) return rooms[i];
-		return null;
-	};
 
 	const look = (px: number) => {
 		peek += px;
 	};
 
-	// mouse: click a room for its light, drag the board to look around.
+	// mouse: drag the board to look around.
 	// touch: hold to one side of him to walk that way, tap to jump, drag up/down to look.
 	let press: {
 		id: number;
@@ -372,7 +351,6 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		y: number;
 		lastY: number;
 		at: number;
-		room: Room | null;
 		mode: 'undecided' | 'walk' | 'look';
 		dir: string | null;
 	} | null = null;
@@ -392,7 +370,6 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 			y: ev.clientY,
 			lastY: ev.clientY,
 			at: ev.timeStamp,
-			room: touch ? null : roomAt(ev.clientX, ev.clientY),
 			mode: 'undecided',
 			dir: null,
 		};
@@ -421,9 +398,6 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 			press.lastY = ev.clientY;
 			return;
 		}
-		if (ev.pointerType !== 'mouse') return;
-		hover = roomAt(ev.clientX, ev.clientY);
-		canvas.style.cursor = hover ? 'pointer' : '';
 	};
 	const onUp = (ev: PointerEvent) => {
 		if (!press || ev.pointerId !== press.id) return;
@@ -432,9 +406,6 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		if (press.touch && quick) {
 			walker.key('ArrowUp', true);
 			walker.key('ArrowUp', false);
-		} else if (!press.touch && press.mode === 'undecided') {
-			const r = press.room;
-			if (r && roomAt(ev.clientX, ev.clientY) === r) r.on = !r.on;
 		}
 		press = null;
 	};
@@ -470,10 +441,6 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	canvas.addEventListener('wheel', onWheel, { passive: false });
 	addEventListener('keydown', onKey);
 	addEventListener('keyup', onKeyUp);
-	const onLeave = () => {
-		hover = null;
-	};
-	canvas.addEventListener('pointerleave', onLeave);
 
 	if (import.meta.env.DEV) (window as any).__rooms = { rooms, walker, get t() { return t; }, get cam() { return cam; }, toScreen: (x: number, y: number) => apply(view(), x, y) };
 
@@ -501,7 +468,6 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		canvas.removeEventListener('wheel', onWheel);
 		removeEventListener('keydown', onKey);
 		removeEventListener('keyup', onKeyUp);
-		canvas.removeEventListener('pointerleave', onLeave);
 		surf.destroy();
 	};
 }
