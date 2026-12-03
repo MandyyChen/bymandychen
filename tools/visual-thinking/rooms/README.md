@@ -6,3 +6,4 @@ Cuts the rooms diorama photo (Drive: IMG_2718.HEIC) into the layers in
 
 Room outlines, window ("sky") areas and the wire path are traced in seg.py on a 1/3-scale grid.
 Requires Pillow, pillow-heif, numpy, scipy, scikit-image.
+    python rooms/gouache.py            # -> rooms/layers/gouache.webp, brush texture for the stick figure

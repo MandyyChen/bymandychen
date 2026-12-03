@@ -7,8 +7,10 @@
 //               and everything dims.
 //  2. click   — a room's light switches on; the glow runs down the wire to it.
 //               At night that's the only light there is.
-//  3. ← → ↑   — (experiment) a little stick figure walks and hops (↑↑ double jumps) through
-//               the rooms; the day follows them and their room lights up.
+//  3. ← → ↑   — (experiment) a little gouache-pink stick figure walks and hops (↑↑ double
+//               jumps) through the rooms; the day follows them and their room lights up.
+//               Left alone for a few seconds he has coffee at the table, sits on the
+//               bathroom blocks, waves at the sky outside, and dances in the bedroom.
 //
 // Hovering a room lifts it a little, so it reads as something to press.
 
@@ -16,7 +18,7 @@ import type { PieceContext } from '../../types';
 import { createSurface, loop, type Surface } from '../../lib/surface';
 import { type M, mul, apply, invert, setTransform } from '../../lib/affine';
 import { loadJSON, loadSprite, hits, SHADOW_PAD, type Sprite, type Box } from '../../lib/sprites';
-import { Walker, type Floor } from './walker';
+import { Walker, type Floor, type Emote } from './walker';
 
 interface Manifest {
 	width: number;
@@ -79,6 +81,14 @@ const FLOORS: Floor[] = [
 	{ x0: 1165, x1: 1320, y: 2214 }, // small circuit piece
 	{ x0: 1235, x1: 1470, y: 1965 }, // long circuit piece
 ];
+// what he does when left alone in each room for a few seconds
+const EMOTE_AFTER = 5;
+const EMOTES: Record<string, Emote> = {
+	red: { kind: 'coffee', x: 905, face: -1 }, // at the table
+	blue: { kind: 'sit', x: 1745, face: -1, seat: 92 }, // on the stack of white blocks
+	outside: { kind: 'wave', face: 1 }, // at the sky
+	yellow: { kind: 'dance' },
+};
 const DAY_FROM = FLOORS[0].y;
 const DAY_TO = FLOORS[6].y;
 
@@ -104,10 +114,11 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 			i.onerror = rej;
 			i.src = `${assetBase}/${src}`;
 		});
-	const [ground, roomSprites, skies] = await Promise.all([
+	const [ground, roomSprites, skies, brush] = await Promise.all([
 		loadSprite(assetBase, man.ground_src, man.ground, { shadow: true }),
 		Promise.all(man.rooms.map((r) => loadSprite(assetBase, r.src, r.box, { shadow: true }))),
 		Promise.all(man.rooms.map((r) => loadImg(r.sky))),
+		loadImg('gouache.webp'),
 	]);
 
 	// ------------------------------------------------------------------ the wire
@@ -222,7 +233,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	let pulse: { room: Room; d: number } | null = null;
 
 	// the little person: their day follows where they are, and their room lights up
-	const walker = new Walker(950, FLOORS[0].y);
+	const walker = new Walker(950, FLOORS[0].y, brush);
 	let home: Room | null = null;
 	const roomOf = (x: number, y: number) =>
 		rooms.find((r) => {
@@ -234,6 +245,10 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		// the sun comes up on its own at first, so it's clear time moves here
 		if (!touched && !reducedMotion) goal = Math.max(goal, Math.min(0.08, (now - born - 0.8) * 0.025));
 		walker.step(dt, FLOORS, 130, 1985);
+		if (!walker.emote && walker.still > EMOTE_AFTER) {
+			const r = roomOf(walker.x, walker.y - 60);
+			if (r && EMOTES[r.id]) walker.emote = EMOTES[r.id];
+		}
 		if (walker.moved) {
 			touched = true;
 			goal = 0.1 + 0.9 * clamp((walker.y - DAY_FROM) / (DAY_TO - DAY_FROM), 0, 1);

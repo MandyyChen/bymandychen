@@ -48,7 +48,8 @@ export function loop(step: (dt: number, t: number) => void) {
 	let raf = 0;
 	let last = performance.now();
 	const frame = (now: number) => {
-		const dt = Math.min(0.05, (now - last) / 1000);
+		// a frame timestamp can land a hair before the last reading: never let time run backwards
+		const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
 		last = now;
 		step(dt, now / 1000);
 		raf = requestAnimationFrame(frame);
