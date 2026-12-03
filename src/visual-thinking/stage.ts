@@ -1,12 +1,11 @@
 import { pieces } from './registry';
 import type { PieceEntry } from './types';
 
-// One wall, every piece hung along it. Space slides the wall to the next
-// piece (and wraps around). Each piece still runs its own world inside its
+// One wall, every piece hung along it. Space fades to the next piece
+// (and wraps around). Each piece still runs its own world inside its
 // layer; only the one on screen is alive.
 
-const SLIDE_MS = 1150;
-const EASE = 'cubic-bezier(0.7, 0, 0.2, 1)';
+const FADE_MS = 1100;
 
 interface Hung {
 	layer: HTMLElement;
@@ -24,9 +23,11 @@ export async function boot(world: HTMLElement) {
 		document.body.style.background = entry.background;
 	};
 
-	const hang = async (entry: PieceEntry): Promise<Hung> => {
+	const hang = async (entry: PieceEntry, hidden = false): Promise<Hung> => {
 		const layer = document.createElement('div');
 		layer.className = 'vt-layer';
+		// the next piece waits invisibly on top while it loads, then fades in
+		if (hidden) layer.style.opacity = '0';
 		world.appendChild(layer);
 		const { mount } = await entry.load();
 		const cleanup = await mount({ root: layer, reducedMotion, assetBase: entry.assetBase });
@@ -40,20 +41,15 @@ export async function boot(world: HTMLElement) {
 		const entry = pieces[index];
 		const outgoing = current!;
 		outgoing.layer.style.pointerEvents = 'none';
-		const incoming = await hang(entry);
+		const incoming = await hang(entry, true);
 		paint(entry);
 
-		const opts = { duration: reducedMotion ? 500 : SLIDE_MS, easing: EASE, fill: 'forwards' as const };
-		const out = reducedMotion
-			? outgoing.layer.animate([{ opacity: 1 }, { opacity: 0 }], opts)
-			: outgoing.layer.animate([{ transform: 'none' }, { transform: 'translateX(-100%)' }], opts);
-		const inn = reducedMotion
-			? incoming.layer.animate([{ opacity: 0 }, { opacity: 1 }], opts)
-			: incoming.layer.animate([{ transform: 'translateX(100%)' }, { transform: 'none' }], opts);
-
-		await Promise.all([out.finished, inn.finished]);
-		inn.commitStyles?.();
-		inn.cancel();
+		const fade = incoming.layer.animate([{ opacity: 0 }, { opacity: 1 }], {
+			duration: reducedMotion ? 500 : FADE_MS,
+			easing: 'ease-in-out',
+		});
+		await fade.finished;
+		incoming.layer.style.opacity = '';
 		outgoing.cleanup();
 		outgoing.layer.remove();
 		current = incoming;

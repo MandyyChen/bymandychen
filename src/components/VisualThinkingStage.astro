@@ -1,5 +1,5 @@
 ---
-// The visual thinking wall: every piece hangs here, space slides between them.
+// The visual thinking wall: every piece hangs here, space fades between them.
 // Each piece (rendering, interaction, physics) lives in src/visual-thinking/pieces/.
 import BaseHead from './BaseHead.astro';
 import { SITE_TITLE } from '../consts';
@@ -42,7 +42,7 @@ import { SITE_TITLE } from '../consts';
 	.vt-stage.is-ready {
 		opacity: 1;
 	}
-	/* one piece per layer; layers slide along the wall */
+	/* one piece per layer; the next one fades in over the last */
 	.vt-layer {
 		position: absolute;
 		inset: 0;
