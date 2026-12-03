@@ -7,7 +7,7 @@
 //               and everything dims.
 //  2. click   — a room's light switches on; the glow runs down the wire to it.
 //               At night that's the only light there is.
-//  3. ← → ↑   — (experiment) a little stick figure walks and hops down through
+//  3. ← → ↑   — (experiment) a little stick figure walks and hops (↑↑ double jumps) through
 //               the rooms; the day follows them and their room lights up.
 //
 // Hovering a room lifts it a little, so it reads as something to press.
@@ -74,6 +74,10 @@ const FLOORS: Floor[] = [
 	{ x0: 315, x1: 1080, y: 2334 }, // outside
 	{ x0: 880, x1: 1830, y: 3135 }, // yellow room
 	{ x0: 110, x1: 2000, y: 3250 }, // the board's bottom edge
+	// stepping stones back up: the bedroom's roof and two of the green circuit pieces
+	{ x0: 995, x1: 1940, y: 2600 }, // yellow room roof
+	{ x0: 1165, x1: 1320, y: 2214 }, // small circuit piece
+	{ x0: 1235, x1: 1470, y: 1965 }, // long circuit piece
 ];
 const DAY_FROM = FLOORS[0].y;
 const DAY_TO = FLOORS[6].y;
@@ -365,8 +369,8 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		}
 		ctx.globalCompositeOperation = 'source-over';
 
-		// ink by day, chalk after dark so the figure doesn't vanish into the night board
-		walker.draw(ctx, V, surf.dpr, dark > 0.55 ? '#ece5d6' : '#1a1a1a');
+		// drawn after the night falls, so he stays bright in the dark
+		walker.draw(ctx, V, surf.dpr);
 	};
 
 	// ------------------------------------------------------------------ input
