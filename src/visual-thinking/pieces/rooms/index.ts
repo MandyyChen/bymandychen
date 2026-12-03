@@ -77,7 +77,7 @@ const FLOORS: Floor[] = [
 	{ x0: 1235, x1: 1470, y: 1965 }, // long circuit piece
 ];
 // what he does when left alone in each room for a few seconds
-const EMOTE_AFTER = 5;
+const EMOTE_AFTER = 3;
 const EMOTES: Record<string, Emote> = {
 	red: { kind: 'coffee', x: 905, face: -1 }, // at the table
 	blue: { kind: 'sit', x: 1745, face: -1, seat: 92 }, // on the stack of white blocks
