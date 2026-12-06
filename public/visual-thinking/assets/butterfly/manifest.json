@@ -1,0 +1,35 @@
+{
+ "width": 1820,
+ "height": 1760,
+ "butterflies": [
+  {
+   "id": "black",
+   "src": "butterfly-black.webp",
+   "box": [
+    374,
+    115,
+    569,
+    536
+   ],
+   "center": [
+    646.7767225702162,
+    398.47197274266483
+   ]
+  },
+  {
+   "id": "meadow",
+   "src": "butterfly-meadow.webp",
+   "box": [
+    221,
+    679,
+    551,
+    396
+   ],
+   "center": [
+    507.95764729361787,
+    870.2020128583443
+   ]
+  }
+ ],
+ "ground": "ground.webp"
+}

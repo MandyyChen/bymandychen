@@ -1,0 +1,537 @@
+{
+ "width": 2880,
+ "height": 3556,
+ "ground": "ground.webp",
+ "fruit": [
+  {
+   "src": "fruit-00.webp",
+   "box": [
+    632,
+    0,
+    270,
+    140
+   ],
+   "group": "blueberry"
+  },
+  {
+   "src": "fruit-01.webp",
+   "box": [
+    1000,
+    0,
+    248,
+    128
+   ],
+   "group": "blueberry"
+  },
+  {
+   "src": "fruit-02.webp",
+   "box": [
+    2126,
+    0,
+    256,
+    138
+   ],
+   "group": "blueberry"
+  },
+  {
+   "src": "fruit-03.webp",
+   "box": [
+    2470,
+    0,
+    218,
+    78
+   ],
+   "group": "blueberry"
+  },
+  {
+   "src": "fruit-04.webp",
+   "box": [
+    1314,
+    2,
+    350,
+    604
+   ],
+   "group": "strawberry"
+  },
+  {
+   "src": "fruit-05.webp",
+   "box": [
+    0,
+    210,
+    202,
+    298
+   ],
+   "group": "grape"
+  },
+  {
+   "src": "fruit-06.webp",
+   "box": [
+    1742,
+    224,
+    414,
+    424
+   ],
+   "group": "orange"
+  },
+  {
+   "src": "fruit-07.webp",
+   "box": [
+    2754,
+    232,
+    126,
+    254
+   ],
+   "group": "grape"
+  },
+  {
+   "src": "fruit-08.webp",
+   "box": [
+    478,
+    334,
+    546,
+    570
+   ],
+   "group": "orange"
+  },
+  {
+   "src": "fruit-09.webp",
+   "box": [
+    2234,
+    344,
+    224,
+    264
+   ],
+   "group": "blueberry"
+  },
+  {
+   "src": "fruit-10.webp",
+   "box": [
+    2444,
+    480,
+    306,
+    344
+   ],
+   "group": "blueberry"
+  },
+  {
+   "src": "fruit-11.webp",
+   "box": [
+    0,
+    624,
+    182,
+    220
+   ],
+   "group": "banana"
+  },
+  {
+   "src": "fruit-12.webp",
+   "box": [
+    1780,
+    774,
+    338,
+    282
+   ],
+   "group": "strawberry"
+  },
+  {
+   "src": "fruit-13.webp",
+   "box": [
+    1222,
+    824,
+    396,
+    280
+   ],
+   "group": "banana"
+  },
+  {
+   "src": "fruit-14.webp",
+   "box": [
+    270,
+    946,
+    334,
+    496
+   ],
+   "group": "lime"
+  },
+  {
+   "src": "fruit-15.webp",
+   "box": [
+    1918,
+    1008,
+    378,
+    500
+   ],
+   "group": "banana"
+  },
+  {
+   "src": "fruit-16.webp",
+   "box": [
+    718,
+    1018,
+    340,
+    348
+   ],
+   "group": "strawberry"
+  },
+  {
+   "src": "fruit-17.webp",
+   "box": [
+    2722,
+    1086,
+    158,
+    220
+   ],
+   "group": "strawberry"
+  },
+  {
+   "src": "fruit-18.webp",
+   "box": [
+    0,
+    1102,
+    174,
+    518
+   ],
+   "group": "strawberry"
+  },
+  {
+   "src": "fruit-19.webp",
+   "box": [
+    1620,
+    1128,
+    294,
+    398
+   ],
+   "group": "lime"
+  },
+  {
+   "src": "fruit-20.webp",
+   "box": [
+    1222,
+    1194,
+    338,
+    316
+   ],
+   "group": "grape"
+  },
+  {
+   "src": "fruit-21.webp",
+   "box": [
+    2670,
+    1312,
+    210,
+    272
+   ],
+   "group": "strawberry"
+  },
+  {
+   "src": "fruit-22.webp",
+   "box": [
+    992,
+    1516,
+    278,
+    318
+   ],
+   "group": "blueberry"
+  },
+  {
+   "src": "fruit-23.webp",
+   "box": [
+    1966,
+    1550,
+    332,
+    352
+   ],
+   "group": "blueberry"
+  },
+  {
+   "src": "fruit-24.webp",
+   "box": [
+    650,
+    1598,
+    296,
+    294
+   ],
+   "group": "blueberry"
+  },
+  {
+   "src": "fruit-25.webp",
+   "box": [
+    1662,
+    1630,
+    260,
+    260
+   ],
+   "group": "blueberry"
+  },
+  {
+   "src": "fruit-26.webp",
+   "box": [
+    1242,
+    1750,
+    534,
+    630
+   ],
+   "group": "strawberry"
+  },
+  {
+   "src": "fruit-27.webp",
+   "box": [
+    878,
+    1806,
+    258,
+    292
+   ],
+   "group": "blueberry"
+  },
+  {
+   "src": "fruit-28.webp",
+   "box": [
+    2318,
+    1880,
+    404,
+    408
+   ],
+   "group": "orange"
+  },
+  {
+   "src": "fruit-29.webp",
+   "box": [
+    0,
+    2000,
+    174,
+    308
+   ],
+   "group": "grape"
+  },
+  {
+   "src": "fruit-30.webp",
+   "box": [
+    2808,
+    2018,
+    72,
+    236
+   ],
+   "group": "grape"
+  },
+  {
+   "src": "fruit-31.webp",
+   "box": [
+    2016,
+    2146,
+    254,
+    282
+   ],
+   "group": "blueberry"
+  },
+  {
+   "src": "fruit-32.webp",
+   "box": [
+    240,
+    2196,
+    376,
+    286
+   ],
+   "group": "grape"
+  },
+  {
+   "src": "fruit-33.webp",
+   "box": [
+    738,
+    2302,
+    432,
+    270
+   ],
+   "group": "banana"
+  },
+  {
+   "src": "fruit-34.webp",
+   "box": [
+    2650,
+    2348,
+    230,
+    310
+   ],
+   "group": "banana"
+  },
+  {
+   "src": "fruit-35.webp",
+   "box": [
+    1558,
+    2410,
+    276,
+    410
+   ],
+   "group": "lime"
+  },
+  {
+   "src": "fruit-36.webp",
+   "box": [
+    1936,
+    2424,
+    298,
+    338
+   ],
+   "group": "blueberry"
+  },
+  {
+   "src": "fruit-37.webp",
+   "box": [
+    0,
+    2506,
+    158,
+    170
+   ],
+   "group": "banana"
+  },
+  {
+   "src": "fruit-38.webp",
+   "box": [
+    884,
+    2590,
+    692,
+    460
+   ],
+   "group": "orange"
+  },
+  {
+   "src": "fruit-39.webp",
+   "box": [
+    580,
+    2624,
+    208,
+    288
+   ],
+   "group": "blueberry"
+  },
+  {
+   "src": "fruit-40.webp",
+   "box": [
+    308,
+    2760,
+    280,
+    304
+   ],
+   "group": "blueberry"
+  },
+  {
+   "src": "fruit-41.webp",
+   "box": [
+    2124,
+    2850,
+    452,
+    444
+   ],
+   "group": "orange"
+  },
+  {
+   "src": "fruit-42.webp",
+   "box": [
+    1544,
+    2870,
+    434,
+    554
+   ],
+   "group": "strawberry"
+  },
+  {
+   "src": "fruit-43.webp",
+   "box": [
+    0,
+    2880,
+    136,
+    236
+   ],
+   "group": "strawberry"
+  },
+  {
+   "src": "fruit-44.webp",
+   "box": [
+    1234,
+    2958,
+    300,
+    302
+   ],
+   "group": "grape"
+  },
+  {
+   "src": "fruit-45.webp",
+   "box": [
+    2714,
+    2964,
+    166,
+    238
+   ],
+   "group": "strawberry"
+  },
+  {
+   "src": "fruit-46.webp",
+   "box": [
+    428,
+    2982,
+    402,
+    420
+   ],
+   "group": "banana"
+  },
+  {
+   "src": "fruit-47.webp",
+   "box": [
+    0,
+    3142,
+    162,
+    280
+   ],
+   "group": "strawberry"
+  },
+  {
+   "src": "fruit-48.webp",
+   "box": [
+    2672,
+    3232,
+    208,
+    262
+   ],
+   "group": "strawberry"
+  },
+  {
+   "src": "fruit-49.webp",
+   "box": [
+    664,
+    3376,
+    310,
+    180
+   ],
+   "group": "blueberry"
+  },
+  {
+   "src": "fruit-50.webp",
+   "box": [
+    1030,
+    3376,
+    278,
+    176
+   ],
+   "group": "blueberry"
+  },
+  {
+   "src": "fruit-51.webp",
+   "box": [
+    1902,
+    3428,
+    286,
+    114
+   ],
+   "group": "blueberry"
+  },
+  {
+   "src": "fruit-52.webp",
+   "box": [
+    1590,
+    3442,
+    248,
+    94
+   ],
+   "group": "blueberry"
+  }
+ ]
+}

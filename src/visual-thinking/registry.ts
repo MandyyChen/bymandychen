@@ -19,4 +19,39 @@ export const pieces: PieceEntry[] = [
 		assetBase: '/visual-thinking/assets/street',
 		load: () => import('./pieces/street/index'),
 	},
+	{
+		background: '#e8e6e1',
+		assetBase: '/visual-thinking/assets/fruit',
+		load: () => import('./pieces/fruit/index'),
+	},
+	{
+		background: '#e8e6e1',
+		assetBase: '/visual-thinking/assets/butterfly',
+		load: () => import('./pieces/butterfly/index'),
+	},
+	{
+		background: '#e8e6e1',
+		assetBase: '/visual-thinking/assets/portrait',
+		load: () => import('./pieces/portrait/index'),
+	},
+	{
+		background: '#e8e6e1',
+		assetBase: '/visual-thinking/assets/pencil',
+		load: () => import('./pieces/pencil/index'),
+	},
+	{
+		background: '#e8e6e1',
+		assetBase: '/visual-thinking/assets/quilt',
+		load: () => import('./pieces/quilt/index'),
+	},
+	{
+		background: '#e8e6e1',
+		assetBase: '/visual-thinking/assets/torn',
+		load: () => import('./pieces/torn/index'),
+	},
+	{
+		background: '#e8e6e1',
+		assetBase: '/visual-thinking/assets/cube',
+		load: () => import('./pieces/cube/index'),
+	},
 ];
