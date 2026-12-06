@@ -130,10 +130,17 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	const chip = box(0.13, 0.03, 0.12, foam);
 	chip.position.set(0.34, 0.06, 0.24);
 	chip.rotation.y = 0.3;
-	const PED: [number, number, number] = [0.6, 0.36, 0.5];
+	const PED: [number, number, number] = [0.52, 0.27, 0.46];
 	const lying = tube(...PED, T, 'z', foam);
 	lying.position.set(0, 0.045 + PED[1] / 2, 0);
-	sculpture.add(plate, rail, chip, lying);
+	// a wooden dowel stood on the plate beside the tube, leaning up against the column
+	const propGeo = new THREE.CylinderGeometry(0.013, 0.013, 0.5, 8);
+	geos.push(propGeo);
+	const prop = new THREE.Mesh(propGeo, wood);
+	prop.castShadow = true;
+	prop.position.set(0.24, 0.045 + 0.25, 0.2);
+	prop.rotation.set(0.08, 0, 0.12);
+	sculpture.add(plate, rail, chip, lying, prop);
 
 	// the column, standing on the lying tube
 	const col = new THREE.Group();
@@ -144,10 +151,11 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	const colTube = tube(S, H, S, T, 'y', foam);
 	colTube.position.y = H / 2;
 	col.add(colTube);
-	const dowelGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.5, 8);
+	const dowelGeo = new THREE.CylinderGeometry(0.013, 0.013, 0.22, 8);
 	geos.push(dowelGeo);
 	const dowel = new THREE.Mesh(dowelGeo, wood);
-	dowel.position.set(0.05, H + 0.02, 0.04);
+	dowel.position.set(0.08, H - 0.02, 0.1);
+	dowel.rotation.z = -0.3;
 	col.add(dowel);
 
 	// the hollow white box, tipped up to the left, its low end in the column's mouth
@@ -166,7 +174,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	const onTop = new THREE.Vector3(-BLOCK[0] * 0.3, BLOCK[1] / 2 - 0.04, 0).applyEuler(block.rotation).add(block.position);
 	cubePivot.position.copy(onTop);
 	blockPivot.add(cubePivot);
-	const E = 1.15;
+	const E = 1.32;
 	const cube = new THREE.Group();
 	cube.rotation.set(0.12, 0.35, -0.42);
 	restOn(cube, [E, E, E], [0.34, 0]); // it overhangs to the right, past the column
@@ -207,32 +215,40 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	};
 	let ps = 11;
 	const prand = () => ((ps = (ps * 16807) % 2147483647) / 2147483647);
-	for (let i = 0; i < 18; i++) {
-		// denser and taller toward the cube's raised corner (+x here)
-		const x = -E * 0.3 + prand() * E * 0.72;
-		const z = -E * 0.38 + prand() * E * 0.76;
-		const tall = 0.16 + prand() * 0.22 + (x / E + 0.3) * 0.25;
-		const f = fold(0.14 + prand() * 0.16, tall, 0.4 + prand() * 0.8);
-		f.position.set(x, E / 2 + tall / 2 - 0.12 - prand() * 0.06, z);
-		f.rotation.set((prand() - 0.5) * 1.0, prand() * Math.PI, (prand() - 0.5) * 0.9 - 0.25);
+	for (let i = 0; i < 13; i++) {
+		// crumpled sheets heaped in one corner of the open top, leaning out over the rim
+		const x = E * (0.02 + prand() * 0.36);
+		const z = -E * 0.3 + prand() * E * 0.62;
+		const tall = 0.3 + prand() * 0.36 + (x / E) * 0.4;
+		const f = fold(0.24 + prand() * 0.26, tall, 0.7 + prand() * 1.1);
+		f.position.set(x, E / 2 + tall / 2 - 0.16 - prand() * 0.08, z);
+		f.rotation.set((prand() - 0.5) * 1.2, prand() * Math.PI, -0.35 - prand() * 0.7);
+		cube.add(f);
+	}
+	// a few lower ones fill the rest of the mouth
+	for (let i = 0; i < 6; i++) {
+		const f = fold(0.18 + prand() * 0.14, 0.14 + prand() * 0.1, 1 + prand());
+		f.position.set(-E * 0.35 + prand() * E * 0.4, E / 2 - 0.04, -E * 0.32 + prand() * E * 0.64);
+		f.rotation.set((prand() - 0.5) * 1.4, prand() * Math.PI, (prand() - 0.5) * 1.2);
 		cube.add(f);
 	}
 
 	// a black stick across the top, tied on with a white string bow
-	const stick = box(1.05, 0.026, 0.026, stickMat);
-	stick.position.set(-0.08, E / 2 + 0.03, -0.32);
+	const SZ = 0.05; // across the middle of the open top, resting on the side walls' rims
+	const stick = box(E * 1.4, 0.03, 0.03, stickMat);
+	stick.position.set(-0.12, E / 2 + 0.03, SZ);
 	stick.rotation.set(0, 0.1, 0.04);
 	cube.add(stick);
 	for (const [x, y, r, rx, rz] of [
-		[-0.38, 0.1, 0.075, 0.3, 0.6],
-		[-0.25, 0.09, 0.065, -0.2, -0.7],
-		[-0.32, 0.05, 0.03, 0, 0],
+		[-0.42, 0.13, 0.11, 0.3, 0.6],
+		[-0.24, 0.12, 0.1, -0.2, -0.7],
+		[-0.33, 0.05, 0.035, 0, 0],
 	] as const) {
-		const g = new THREE.TorusGeometry(r, 0.006, 6, 30);
+		const g = new THREE.TorusGeometry(r, 0.008, 6, 30);
 		geos.push(g);
 		const loopMesh = new THREE.Mesh(g, string);
 		loopMesh.castShadow = true;
-		loopMesh.position.set(x, E / 2 + y, -0.32);
+		loopMesh.position.set(x - 0.2, E / 2 + y, SZ);
 		loopMesh.rotation.set(rx, 0.3, rz);
 		cube.add(loopMesh);
 	}
@@ -241,7 +257,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		geos.push(g);
 		const tail = new THREE.Mesh(g, string);
 		tail.castShadow = true;
-		tail.position.set(x, E / 2 - 0.03, -0.3);
+		tail.position.set(x - 0.2, E / 2 - 0.03, SZ + 0.02);
 		tail.rotation.set(0.3, 0, rz);
 		cube.add(tail);
 	}
@@ -442,7 +458,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	// ------------------------------------------------------------------ input
 	const ray = new THREE.Raycaster();
 	const ndc = new THREE.Vector2();
-	const baseMeshes: THREE.Object3D[] = [plate, rail, chip, lying];
+	const baseMeshes: THREE.Object3D[] = [plate, rail, chip, lying, prop];
 	/** which part is under the pointer: its index, -1 for the base, null for nothing */
 	const pick = (cx: number, cy: number) => {
 		const r = canvas.getBoundingClientRect();
