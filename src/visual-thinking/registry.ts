@@ -14,4 +14,9 @@ export const pieces: PieceEntry[] = [
 		assetBase: '/visual-thinking/assets/rooms',
 		load: () => import('./pieces/rooms/index'),
 	},
+	{
+		background: '#eeeae2',
+		assetBase: '/visual-thinking/assets/street',
+		load: () => import('./pieces/street/index'),
+	},
 ];
