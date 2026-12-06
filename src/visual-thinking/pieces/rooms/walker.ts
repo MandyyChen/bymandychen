@@ -1,4 +1,4 @@
-// A little stick figure who lives in the diorama, brushed in black gouache like
+// A little stick figure who lives in the diorama, brushed in white gouache like
 // everything else on the board. ← → walk, ↑ jumps (twice in the air).
 // Floors are one-way: you land on them from above and can walk off their edge.
 // Left alone in a room for a while, he does that room's thing (see Emote).
@@ -38,9 +38,9 @@ const JUMP = 1560; // one jump clears ~290 art px, a double jump ~580
 const H = 205; // figure height, art px
 const HEAD = H * 0.11;
 
-// black gouache, a little warmer in places where the paint is thinner
-const INK = '#151413';
-const INK_WARM = '#26221f';
+// white gouache, like the paper of the dancer collage; a little creamier where the paint is thinner
+const INK = '#f4efe6';
+const INK_WARM = '#e2dacb';
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const ease = (k: number) => k * k * (3 - 2 * k);
@@ -323,7 +323,7 @@ export class Walker {
 		// the coffee cup, painted on top
 		if (p.cup) {
 			const cup = cupPath(p.cup, this.face);
-			g.fillStyle = '#efe9dd';
+			g.fillStyle = '#2f5fb4'; // a mug in the bathroom's blue, so it reads against his white
 			g.fill(cup);
 			g.strokeStyle = INK;
 			g.lineWidth = 3;

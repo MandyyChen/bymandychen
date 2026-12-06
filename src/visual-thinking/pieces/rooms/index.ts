@@ -1,7 +1,7 @@
 // Four little painted rooms on a white board, joined by stairs and a wire:
 // the red room with the table, the blue bathroom, the stairs outside, the yellow bedroom.
 // It reads like a day, so it is one, and someone lives it: a little stick figure,
-// brushed in black gouache like the rest of the board.
+// brushed in white gouache like the rest of the board.
 //
 //  move     ← → walk, ↑ jumps (↑↑ in the air for a double jump). On a phone: hold to the
 //           left or right of him to walk, tap to jump. The day follows where he is:
