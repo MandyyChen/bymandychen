@@ -34,7 +34,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	const scene = new THREE.Scene();
 	scene.background = new THREE.Color(WALL);
 	const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
-	const target = new THREE.Vector3(0.05, 1.15, 0);
+	const target = new THREE.Vector3(0.1, 1.78, 0);
 
 	// ------------------------------------------------------------------ materials
 	const loader = new THREE.TextureLoader();
@@ -88,111 +88,162 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	};
 
 	// ------------------------------------------------------------------ the sculpture
-	// units: the base plate is 1 wide; y is up; everything leans about the plate's centre
+	// Proportions measured off the photos, in units of the base plate's width (1). From
+	// the floor up: a flat plate; a short open-ended foam tube lying on it; a square
+	// column standing on that, open at the top; a hollow white box tipped diagonally with
+	// its low end wedged in the column; and the big black cube, open on top and stuffed
+	// with folded paper, balanced corner-down on the box's raised end, a black stick tied
+	// across its top with a white string bow.
 	const sculpture = new THREE.Group();
 	scene.add(sculpture);
 
-	// base: plate, a foam tube lying across it, a thin rail and a stray chip
-	const plate = box(1, 0.04, 1, foam);
-	plate.position.y = 0.02;
-	const rail = box(0.05, 0.03, 0.52, foam);
-	rail.position.set(-0.42, 0.055, 0.12);
-	const chip = box(0.13, 0.02, 0.12, foam);
-	chip.position.set(0.33, 0.05, 0.2);
+	/** an open-ended rectangular tube of foam board, running along `axis` */
+	const tube = (w: number, h: number, d: number, t: number, axis: 'x' | 'y' | 'z', mat: THREE.Material) => {
+		const g = new THREE.Group();
+		const walls: [number, number, number, number, number, number][] =
+			axis === 'z'
+				? [[0, h / 2 - t / 2, 0, w, t, d], [0, -h / 2 + t / 2, 0, w, t, d], [w / 2 - t / 2, 0, 0, t, h - 2 * t, d], [-w / 2 + t / 2, 0, 0, t, h - 2 * t, d]]
+				: axis === 'x'
+					? [[0, h / 2 - t / 2, 0, w, t, d], [0, -h / 2 + t / 2, 0, w, t, d], [0, 0, d / 2 - t / 2, w, h - 2 * t, t], [0, 0, -d / 2 + t / 2, w, h - 2 * t, t]]
+					: [[0, 0, d / 2 - t / 2, w, h, t], [0, 0, -d / 2 + t / 2, w, h, t], [w / 2 - t / 2, 0, 0, t, h, d - 2 * t], [-w / 2 + t / 2, 0, 0, t, h, d - 2 * t]];
+		for (const [x, y, z, ww, hh, dd] of walls) {
+			const m = box(ww, hh, dd, mat);
+			m.position.set(x, y, z);
+			g.add(m);
+		}
+		// the inside is a touch darker, in its own shade
+		const inner = box(Math.max(0.001, w - 2.2 * t), Math.max(0.001, h - 2.2 * t), Math.max(0.001, d - 2.2 * t), foamInside);
+		inner.castShadow = false;
+		if (axis === 'z') inner.scale.z = 0.98;
+		if (axis === 'x') inner.scale.x = 0.98;
+		if (axis === 'y') inner.scale.y = 0.98;
+		g.add(inner);
+		return g;
+	};
+	const T = 0.035; // foam board thickness
+
+	// base: plate, the lying tube, a thin rail and a stray chip
+	const plate = box(1, 0.045, 0.9, foam);
+	plate.position.y = 0.0225;
+	const rail = box(0.05, 0.03, 0.5, foam);
+	rail.position.set(-0.42, 0.06, 0.1);
+	const chip = box(0.13, 0.03, 0.12, foam);
+	chip.position.set(0.34, 0.06, 0.24);
 	chip.rotation.y = 0.3;
-	const lying = box(0.58, 0.2, 0.42, foam);
-	lying.position.set(0.0, 0.14, 0.04);
+	const PED: [number, number, number] = [0.6, 0.36, 0.5];
+	const lying = tube(...PED, T, 'z', foam);
+	lying.position.set(0, 0.045 + PED[1] / 2, 0);
 	sculpture.add(plate, rail, chip, lying);
 
-	// the column: a square tube, open at the top
+	// the column, standing on the lying tube
 	const col = new THREE.Group();
-	col.position.set(0.02, 0.24, 0);
+	col.position.set(0.02, 0.045 + PED[1], 0);
 	sculpture.add(col);
-	const H = 0.62;
-	const S = 0.25;
-	const T = 0.018;
-	const walls = [
-		[0, H / 2, S / 2 - T / 2, S, H, T],
-		[0, H / 2, -S / 2 + T / 2, S, H, T],
-		[S / 2 - T / 2, H / 2, 0, T, H, S - 2 * T],
-		[-S / 2 + T / 2, H / 2, 0, T, H, S - 2 * T],
-	];
-	for (const [x, y, z, w, h, d] of walls) {
-		const m = box(w, h, d, foam);
-		m.position.set(x, y, z);
-		col.add(m);
-	}
-	const insideFloor = box(S - 2 * T, 0.01, S - 2 * T, foamInside);
-	insideFloor.position.y = H - 0.12;
-	col.add(insideFloor);
-	// the wooden dowel that holds it all, showing in the gap above the column
-	const dowelGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.42, 8);
+	const H = 0.6;
+	const S = 0.34;
+	const colTube = tube(S, H, S, T, 'y', foam);
+	colTube.position.y = H / 2;
+	col.add(colTube);
+	const dowelGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.5, 8);
 	geos.push(dowelGeo);
 	const dowel = new THREE.Mesh(dowelGeo, wood);
-	dowel.position.set(0.02, H + 0.02, 0.02);
+	dowel.position.set(0.05, H + 0.02, 0.04);
 	col.add(dowel);
 
-	// the white block tipped on the column
+	// the hollow white box, tipped up to the left, its low end in the column's mouth
 	const blockPivot = new THREE.Group();
 	blockPivot.position.set(0, H, 0);
 	col.add(blockPivot);
-	const BLOCK: [number, number, number] = [0.6, 0.33, 0.42];
-	const block = box(...BLOCK, foam);
-	block.rotation.set(0, 0.1, 0.52);
-	restOn(block, BLOCK, [-0.05, 0]); // its low corner sits on the column's rim
+	const BLOCK: [number, number, number] = [1.0, 0.55, 0.5];
+	const block = new THREE.Group();
+	block.add(tube(...BLOCK, T, 'x', foam));
+	block.rotation.set(0, 0.12, -0.62);
+	restOn(block, BLOCK, [0.12, -0.1]); // its low corner sits down inside the column
 	blockPivot.add(block);
 
-	// the black cube balanced on the block's upper end, with everything stuck to it
-	// the cube's pivot is a point on the block's upper face, near its raised end
+	// the black cube, corner-down on the box's raised end
 	const cubePivot = new THREE.Group();
-	const onTop = new THREE.Vector3(BLOCK[0] * 0.36, BLOCK[1] / 2 - 0.03, 0).applyEuler(block.rotation).add(block.position);
+	const onTop = new THREE.Vector3(-BLOCK[0] * 0.3, BLOCK[1] / 2 - 0.04, 0).applyEuler(block.rotation).add(block.position);
 	cubePivot.position.copy(onTop);
 	blockPivot.add(cubePivot);
-	const E = 0.8;
+	const E = 1.15;
 	const cube = new THREE.Group();
-	cube.rotation.set(0.22, 0.42, -0.5);
-	restOn(cube, [E, E, E], [0, 0]);
+	cube.rotation.set(0.12, 0.35, -0.42);
+	restOn(cube, [E, E, E], [0.34, 0]); // it overhangs to the right, past the column
 	cubePivot.add(cube);
-	cube.add(box(E, E, E, black));
-
-	// paper scraps poking out of the top
-	const scraps: [number, number, number, number, number, number, number, number][] = [
-		// x, z, w, h, rotX, rotY, rotZ, lift — crumpled paper crowding the cube's raised corner
-		[0.22, 0.05, 0.2, 0.3, -0.3, 0.4, -0.25, 0.06],
-		[0.3, -0.14, 0.16, 0.24, 0.35, -0.3, -0.4, 0.04],
-		[0.12, 0.2, 0.15, 0.2, -0.5, 0.9, 0.2, 0.02],
-		[0.32, 0.2, 0.12, 0.2, 0.2, 1.2, -0.6, 0.03],
-		[0.06, -0.08, 0.12, 0.16, 0.6, 0.2, 0.35, 0.01],
-		[0.2, -0.28, 0.14, 0.18, -0.4, -0.8, 0.5, 0.02],
-		[0.34, 0.0, 0.1, 0.26, 0.1, 0.6, -0.9, 0.05],
-		[0.16, 0.3, 0.11, 0.14, 0.7, 1.6, 0.1, 0.0],
-	];
-	for (const [x, z, w, h, rx, ry, rz, lift] of scraps) {
-		const g = new THREE.PlaneGeometry(w, h);
-		geos.push(g);
-		const m = new THREE.Mesh(g, paper);
-		m.castShadow = true;
-		m.position.set(x, E / 2 + h / 2 - 0.04 + lift, z);
-		m.rotation.set(rx, ry, rz);
+	// five painted sides; the top is open
+	const blackIn = new THREE.MeshStandardMaterial({ color: 0x141312, roughness: 0.9, side: THREE.DoubleSide });
+	for (const [x, y, z, w, h, d] of [
+		[0, -E / 2 + T / 2, 0, E, T, E],
+		[0, 0, E / 2 - T / 2, E, E, T],
+		[0, 0, -E / 2 + T / 2, E, E, T],
+		[E / 2 - T / 2, 0, 0, T, E, E - 2 * T],
+		[-E / 2 + T / 2, 0, 0, T, E, E - 2 * T],
+	] as const) {
+		const m = box(w, h, d, black);
+		m.position.set(x, y, z);
 		cube.add(m);
 	}
+	const hollow = box(E - 2.4 * T, E - 2 * T, E - 2.4 * T, blackIn);
+	hollow.position.y = T * 0.6;
+	hollow.castShadow = false;
+	cube.add(hollow);
 
-	// a black stick across the top, tied on with white string
-	const stick = box(1.0, 0.024, 0.024, stickMat);
-	stick.position.set(-0.1, E / 2 + 0.02, -0.3);
-	stick.rotation.set(0, 0.08, 0.05);
+	// folded paper crammed in the open top, spilling out of the high side
+	const fold = (w: number, h: number, bend: number) => {
+		// a sheet folded once down the middle
+		const g = new THREE.Group();
+		for (const side of [-1, 1]) {
+			const pg = new THREE.PlaneGeometry(w / 2, h);
+			geos.push(pg);
+			pg.translate((side * w) / 4, 0, 0);
+			const m = new THREE.Mesh(pg, paper);
+			m.castShadow = true;
+			m.receiveShadow = true;
+			m.rotation.y = side * bend;
+			g.add(m);
+		}
+		return g;
+	};
+	let ps = 11;
+	const prand = () => ((ps = (ps * 16807) % 2147483647) / 2147483647);
+	for (let i = 0; i < 18; i++) {
+		// denser and taller toward the cube's raised corner (+x here)
+		const x = -E * 0.3 + prand() * E * 0.72;
+		const z = -E * 0.38 + prand() * E * 0.76;
+		const tall = 0.16 + prand() * 0.22 + (x / E + 0.3) * 0.25;
+		const f = fold(0.14 + prand() * 0.16, tall, 0.4 + prand() * 0.8);
+		f.position.set(x, E / 2 + tall / 2 - 0.12 - prand() * 0.06, z);
+		f.rotation.set((prand() - 0.5) * 1.0, prand() * Math.PI, (prand() - 0.5) * 0.9 - 0.25);
+		cube.add(f);
+	}
+
+	// a black stick across the top, tied on with a white string bow
+	const stick = box(1.05, 0.026, 0.026, stickMat);
+	stick.position.set(-0.08, E / 2 + 0.03, -0.32);
+	stick.rotation.set(0, 0.1, 0.04);
 	cube.add(stick);
-	for (const [x, r, rot] of [
-		[-0.36, 0.06, 0.4],
-		[-0.27, 0.05, -0.5],
+	for (const [x, y, r, rx, rz] of [
+		[-0.38, 0.1, 0.075, 0.3, 0.6],
+		[-0.25, 0.09, 0.065, -0.2, -0.7],
+		[-0.32, 0.05, 0.03, 0, 0],
 	] as const) {
-		const g = new THREE.TorusGeometry(r, 0.005, 6, 28);
+		const g = new THREE.TorusGeometry(r, 0.006, 6, 30);
 		geos.push(g);
 		const loopMesh = new THREE.Mesh(g, string);
 		loopMesh.castShadow = true;
-		loopMesh.position.set(x, E / 2 + 0.07, -0.3);
-		loopMesh.rotation.set(0.2, 0.3, rot);
+		loopMesh.position.set(x, E / 2 + y, -0.32);
+		loopMesh.rotation.set(rx, 0.3, rz);
 		cube.add(loopMesh);
+	}
+	for (const [x, rz] of [[-0.33, 0.5], [-0.3, -0.35]] as const) {
+		const g = new THREE.CylinderGeometry(0.006, 0.006, 0.16, 5);
+		geos.push(g);
+		const tail = new THREE.Mesh(g, string);
+		tail.castShadow = true;
+		tail.position.set(x, E / 2 - 0.03, -0.3);
+		tail.rotation.set(0.3, 0, rz);
+		cube.add(tail);
 	}
 
 	// ------------------------------------------------------------------ light
@@ -234,8 +285,8 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	{
 		// the base doesn't move: the plate and the foam tube lying on it
 		const b = new CANNON.Body({ type: CANNON.Body.STATIC });
-		b.addShape(new CANNON.Box(new CANNON.Vec3(0.5, 0.02, 0.5)), new CANNON.Vec3(0, 0.02, 0));
-		b.addShape(new CANNON.Box(new CANNON.Vec3(0.29, 0.1, 0.21)), new CANNON.Vec3(0, 0.14, 0.04));
+		b.addShape(new CANNON.Box(new CANNON.Vec3(0.5, 0.0225, 0.45)), new CANNON.Vec3(0, 0.0225, 0));
+		b.addShape(new CANNON.Box(new CANNON.Vec3(PED[0] / 2, PED[1] / 2, PED[2] / 2)), new CANNON.Vec3(0, 0.045 + PED[1] / 2, 0));
 		world.addBody(b);
 	}
 
@@ -258,8 +309,8 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	};
 	// bottom to top: knocking one brings down everything above it
 	const parts: Part[] = [
-		makePart(cube, [E / 2, E / 2, E / 2], [0, 0, 0], 0.7),
-		makePart(block, [BLOCK[0] / 2, BLOCK[1] / 2, BLOCK[2] / 2], [0, 0, 0], 0.45),
+		makePart(cube, [E / 2, E / 2, E / 2], [0, 0, 0], 0.8),
+		makePart(block, [BLOCK[0] / 2, BLOCK[1] / 2, BLOCK[2] / 2], [0, 0, 0], 0.5),
 		makePart(col, [S / 2, H / 2, S / 2], [0, H / 2, 0], 0.9),
 	].reverse();
 
@@ -357,10 +408,10 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	let w = 1;
 	let h = 1;
 	const frame = () => {
-		// keep the whole sculpture (about 1.5 wide, 2.1 tall) comfortably on screen
+		// keep the whole sculpture (about 1.8 wide, 3 tall) comfortably on screen
 		const aspect = w / h;
 		const fov = (camera.fov * Math.PI) / 180;
-		const needH = 3.2 + wide * 0.4;
+		const needH = 4.5;
 		const needW = 2.4 + wide * 1.6;
 		const distH = needH / 2 / Math.tan(fov / 2);
 		const distW = needW / 2 / (Math.tan(fov / 2) * aspect);
@@ -368,7 +419,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		const az = 0.42 + shown * (reducedMotion ? 0.08 : 0.22); // the view turns a little with you
 		const el = 0.2 + wide * 0.18;
 		const look = target.clone();
-		look.y -= wide * 0.45;
+		look.y -= wide * 1.0;
 		camera.position.set(
 			look.x + dist * Math.cos(el) * Math.sin(az),
 			look.y + dist * Math.sin(el),
@@ -391,7 +442,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	// ------------------------------------------------------------------ input
 	const ray = new THREE.Raycaster();
 	const ndc = new THREE.Vector2();
-	const baseMeshes = [plate, rail, chip, lying];
+	const baseMeshes: THREE.Object3D[] = [plate, rail, chip, lying];
 	/** which part is under the pointer: its index, -1 for the base, null for nothing */
 	const pick = (cx: number, cy: number) => {
 		const r = canvas.getBoundingClientRect();
@@ -446,7 +497,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		removeEventListener('pointermove', onMove);
 		canvas.removeEventListener('pointerdown', onDown);
 		for (const g of geos) g.dispose();
-		for (const m of [foam, foamInside, paper, black, stickMat, string, wood, floorMat]) m.dispose();
+		for (const m of [foam, foamInside, paper, black, blackIn, stickMat, string, wood, floorMat]) m.dispose();
 		blackTex.dispose();
 		foamTex.dispose();
 		renderer.dispose();
