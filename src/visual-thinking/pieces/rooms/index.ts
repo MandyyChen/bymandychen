@@ -4,7 +4,7 @@
 //
 //  scroll   walk down the board and the day goes by: the windows go from dawn to noon
 //           to sunset to night, the sun's shadows swing across the board, everything
-//           dims, and one by one the rooms' lights come on. Scroll back up to rewind.
+//           dims, and the bedroom's light comes on. Scroll back up to rewind.
 
 import type { PieceContext } from '../../types';
 import { createSurface, loop, type Surface } from '../../lib/surface';
@@ -54,8 +54,8 @@ const SUNSET = 0.79;
 // stairs are all "window", so a light there has to win over the dark.
 const NIGHT_THROUGH_LIT: Record<string, number> = { outside: 0.25 };
 
-// when each room's light comes on, as dusk falls (and off again if you scroll back)
-const LIGHTS_AT: Record<string, number> = { red: 0.78, outside: 0.81, blue: 0.84, yellow: 0.87 };
+// only the bedroom's light comes on, as night falls (and off again if you scroll back)
+const LIGHTS_AT: Record<string, number> = { yellow: 0.84 };
 
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const ramp = (stops: [number, string][], t: number): [number, number, number] => {
@@ -184,7 +184,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		if (!touched && !reducedMotion) goal = Math.max(goal, Math.min(0.08, (now - born - 0.8) * 0.025));
 		t = smooth(t, goal, Math.min(1, dt * 4));
 		for (const r of rooms) {
-			r.on = t >= (LIGHTS_AT[r.id] ?? 0.85);
+			r.on = r.id in LIGHTS_AT && t >= LIGHTS_AT[r.id];
 			r.lit = smooth(r.lit, r.on ? 1 : 0, Math.min(1, dt * (r.on ? 2.5 : 4)));
 		}
 	};
