@@ -3,6 +3,9 @@
 // Each piece (rendering, interaction, physics) lives in src/visual-thinking/pieces/.
 import BaseHead from './BaseHead.astro';
 import { SITE_TITLE } from '../consts';
+import HandwritingIntro from './HandwritingIntro.astro';
+// your handwriting for the intro. replace this file with "visual thinking" from the signature pad
+import introSvg from '../assets/handwriting/visual-thinking.svg?raw';
 ---
 
 <!doctype html>
@@ -11,8 +14,8 @@ import { SITE_TITLE } from '../consts';
 		<BaseHead title={`visual thinking — ${SITE_TITLE}`} description="visual thinking" />
 	</head>
 	<body class="vt-body">
+		<HandwritingIntro svg={introSvg} id="visual-thinking" />
 		<main class="vt-stage"></main>
-		<a class="vt-home" href="/" aria-label="back to bymandychen">&larr;</a>
 		<button class="vt-next" type="button" aria-label="next piece">&rarr;</button>
 	</body>
 </html>
@@ -59,22 +62,6 @@ import { SITE_TITLE } from '../consts';
 		clip-path: circle(0px at 50% 50%);
 		transition: clip-path 1.1s cubic-bezier(0.7, 0, 0.2, 1);
 	}
-	.vt-home {
-		position: fixed;
-		top: 14px;
-		left: 18px;
-		z-index: 2;
-		color: #fff;
-		mix-blend-mode: difference;
-		text-decoration: none;
-		font-size: 18px;
-		line-height: 1;
-		padding: 6px;
-		opacity: 0.55;
-		transition: opacity 0.2s;
-	}
-	.vt-home:hover,
-	.vt-home:focus-visible,
 	.vt-next:focus-visible {
 		opacity: 1;
 	}

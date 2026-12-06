@@ -1,0 +1,98 @@
+---
+// A black screen where handwriting writes itself in white, then fades away to
+// the page. Paste an SVG exported from the signature pad ("Copy animated SVG")
+// into src/assets/handwriting/ and pass it in; its strokes and timing are kept.
+// Plays once per tab session; a click or key skips it; never with reduced motion.
+interface Props {
+	svg: string; // raw SVG text
+	id: string; // remembers that this intro was seen
+}
+const { svg, id } = Astro.props;
+const viewBox = svg.match(/viewBox="([^"]+)"/)?.[1] ?? '0 0 1000 400';
+const strokes = (svg.match(/<path\b[^>]*>/g) ?? []).map((tag) => ({
+	d: tag.match(/\sd="([^"]+)"/)?.[1] ?? '',
+	style: tag.match(/\sstyle="([^"]*)"/)?.[1] ?? '',
+}));
+// when the last stroke finishes, in seconds
+const end = Math.max(
+	0,
+	...strokes.map((s) => {
+		const delay = parseFloat(s.style.match(/animation-delay:\s*([0-9.]+)s/)?.[1] ?? '0');
+		const duration = parseFloat(s.style.match(/animation-duration:\s*([0-9.]+)s/)?.[1] ?? '0');
+		return delay + duration;
+	}),
+);
+const hold = Math.round((end + 0.5) * 1000);
+---
+
+<div class="hw-intro" data-id={id} data-hold={hold} aria-hidden="true">
+	<svg viewBox={viewBox}>
+		{strokes.map((s) => <path pathLength="1" d={s.d} style={s.style} />)}
+	</svg>
+</div>
+
+<script is:inline>
+	(function () {
+		var el = document.currentScript.previousElementSibling;
+		var key = 'intro-' + el.dataset.id;
+		var seen = false;
+		try { seen = sessionStorage.getItem(key); } catch (e) {}
+		if (seen || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.remove(); return; }
+		try { sessionStorage.setItem(key, '1'); } catch (e) {}
+		var done = false;
+		function hide() {
+			if (done) return;
+			done = true;
+			removeEventListener('keydown', hide, true);
+			el.classList.add('out');
+			setTimeout(function () { el.remove(); }, 900);
+		}
+		el.addEventListener('click', hide);
+		addEventListener('keydown', hide, true);
+		setTimeout(hide, +el.dataset.hold);
+	})();
+</script>
+
+<style is:global>
+	.hw-intro {
+		position: fixed;
+		inset: 0;
+		z-index: 9999;
+		display: grid;
+		place-items: center;
+		background: #000;
+		cursor: pointer;
+		animation: hw-in 0.5s ease backwards;
+		transition: opacity 0.8s ease, visibility 0.8s;
+	}
+	.hw-intro.out {
+		opacity: 0;
+		visibility: hidden;
+	}
+	.hw-intro svg {
+		width: min(560px, 84vw);
+		height: auto;
+		overflow: visible;
+	}
+	.hw-intro path {
+		fill: none;
+		stroke: #fff;
+		stroke-width: 14;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		stroke-dasharray: 1 1;
+		stroke-dashoffset: 1;
+		opacity: 0;
+		animation-name: hw-write;
+		animation-timing-function: ease-in-out;
+		animation-fill-mode: forwards;
+		animation-duration: 0.3s;
+	}
+	@keyframes hw-write {
+		from { opacity: 1; }
+		to { opacity: 1; stroke-dashoffset: 0; }
+	}
+	@keyframes hw-in {
+		from { opacity: 0; }
+	}
+</style>
