@@ -8,3 +8,7 @@ seg.py evens out the light, and cuts 16 pieces (torn sheets, glued clusters, the
 sides) from hand-traced polygons in half-res photo px, bottom to top. Where a piece is covered
 by one above it, its hidden paper is filled in; under all of them the table is plain paper + grain.
 Requires Pillow, pillow-heif, numpy, scipy.
+
+Then stand it upright (a quarter turn counter-clockwise: screen on top, keyboard below, mouse beside):
+
+    python torn/upright.py <out folder>
