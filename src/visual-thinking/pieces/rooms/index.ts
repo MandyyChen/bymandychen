@@ -1,21 +1,15 @@
 // Four little painted rooms on a white board, joined by stairs and a wire:
 // the red room with the table, the blue bathroom, the stairs outside, the yellow bedroom.
-// It reads like a day, so it is one, and someone lives it: a little stick figure,
-// brushed in white gouache like the rest of the board.
+// It reads like a day, so it is one.
 //
-//  move     ← → walk, ↑ jumps (↑↑ in the air for a double jump). On a phone: hold to the
-//           left or right of him to walk, tap to jump. The day follows where he is:
-//           morning at the table, noon in the bathroom, golden hour outside, night in bed.
-//           The room he's in lights up.
-//  wait     left alone for a few seconds he has coffee at the table, sits on the
-//           bathroom blocks, waves at the sky outside, and dances in the bedroom.
-//  look     scroll or drag to look around the board; the view comes back to him.
+//  scroll   walk down the board and the day goes by: the windows go from dawn to noon
+//           to sunset to night, the sun's shadows swing across the board, everything
+//           dims, and one by one the rooms' lights come on. Scroll back up to rewind.
 
 import type { PieceContext } from '../../types';
 import { createSurface, loop, type Surface } from '../../lib/surface';
-import { type M, mul, apply, setTransform } from '../../lib/affine';
+import { type M, apply, setTransform } from '../../lib/affine';
 import { loadJSON, loadSprite, SHADOW_PAD, type Sprite, type Box } from '../../lib/sprites';
-import { Walker, type Floor, type Emote } from './walker';
 
 interface Manifest {
 	width: number;
@@ -60,35 +54,8 @@ const SUNSET = 0.79;
 // stairs are all "window", so a light there has to win over the dark.
 const NIGHT_THROUGH_LIT: Record<string, number> = { outside: 0.25 };
 
-// where the stick figure can stand (art px, traced on the flattened board):
-// the room floors, the three white steps, and the bottom of the board
-const FLOORS: Floor[] = [
-	{ x0: 380, x1: 1240, y: 1320 }, // red room
-	{ x0: 1430, x1: 2130, y: 1820 }, // blue room
-	{ x0: 1280, x1: 1460, y: 1950 }, // the white steps under the bathroom
-	{ x0: 1150, x1: 1295, y: 2104 },
-	{ x0: 450, x1: 1265, y: 2722 }, // outside
-	{ x0: 1080, x1: 2120, y: 3700 }, // yellow room
-	{ x0: 140, x1: 2390, y: 3870 }, // the board's bottom edge
-	// stepping stones back up: the bedroom's roof and two of the green circuit pieces
-	{ x0: 1130, x1: 2240, y: 3096, fromBelow: true }, // yellow room roof: climb out onto it, fall through it in
-	{ x0: 1375, x1: 1530, y: 2665 }, // small circuit piece
-	{ x0: 1460, x1: 1745, y: 2365 }, // long circuit piece
-];
-// the figure was designed on a lower-resolution photo of the board; this is how much
-// bigger everything is here, so he keeps the same size and feel relative to the rooms
-const UNIT = 2250 / 1900;
-
-// what he does when left alone in each room for a few seconds
-const EMOTE_AFTER = 3;
-const EMOTES: Record<string, Emote> = {
-	red: { kind: 'coffee', x: 1100, face: -1 }, // at the table
-	blue: { kind: 'sit', x: 2025, face: -1, seat: 95 / UNIT }, // on the stack of white blocks
-	outside: { kind: 'wave', face: 1 }, // at the sky
-	yellow: { kind: 'dance' },
-};
-const DAY_FROM = FLOORS[0].y;
-const DAY_TO = FLOORS[5].y;
+// when each room's light comes on, as dusk falls (and off again if you scroll back)
+const LIGHTS_AT: Record<string, number> = { red: 0.78, outside: 0.81, blue: 0.84, yellow: 0.87 };
 
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const ramp = (stops: [number, string][], t: number): [number, number, number] => {
@@ -112,11 +79,10 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 			i.onerror = rej;
 			i.src = `${assetBase}/${src}`;
 		});
-	const [ground, roomSprites, skies, brush] = await Promise.all([
+	const [ground, roomSprites, skies] = await Promise.all([
 		loadSprite(assetBase, man.ground_src, man.ground, { shadow: true }),
 		Promise.all(man.rooms.map((r) => loadSprite(assetBase, r.src, r.box, { shadow: true }))),
 		Promise.all(man.rooms.map((r) => loadImg(r.sky))),
-		loadImg('gouache.webp'),
 	]);
 
 
@@ -204,51 +170,22 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	});
 	const { canvas, ctx } = surf;
 	canvas.setAttribute('role', 'img');
-	canvas.setAttribute('aria-label', 'four small painted rooms on a board with a little figure living in them. arrow keys or tap to move him.');
+	canvas.setAttribute('aria-label', 'four small painted rooms on a board; scroll to pass through a day.');
 
 	// ------------------------------------------------------------------ time
-	let t = 0; // the day, 0 dawn .. 1 night; it starts just before sunrise and comes up to him
+	let t = 0; // the day, 0 dawn .. 1 night
 	let goal = 0;
-	let cam = 0; // how far down the board the view is, css px (0..pan)
-	let peek = 0; // looking around, on top of following him
-	const view = (): M => [S, 0, 0, S, ox, oy0 - cam];
+	let touched = false;
+	let born = performance.now() / 1000;
+	const view = (): M => [S, 0, 0, S, ox, oy0 - t * pan];
 
-
-	// the little person: their day follows where they are, and their room lights up
-	const walker = new Walker(1150, FLOORS[0].y, brush, UNIT);
-	let home: Room | null = null;
-	const roomOf = (x: number, y: number) =>
-		rooms.find((r) => {
-			const [bx, by, bw, bh] = r.sprite.box;
-			return x > bx && x < bx + bw && y > by && y < by + bh;
-		}) ?? null;
-
-	const step = (dt: number) => {
-		walker.step(dt, FLOORS, 150, 2380);
-		if (!walker.emote && walker.still > EMOTE_AFTER) {
-			const r = roomOf(walker.x, walker.y - 60 * UNIT);
-			if (r && EMOTES[r.id]) walker.emote = EMOTES[r.id];
-		}
-		// the day is wherever he is
-		goal = 0.1 + 0.9 * clamp((walker.y - DAY_FROM) / (DAY_TO - DAY_FROM), 0, 1);
-		if (walker.moved) {
-			const here = walker.grounded ? roomOf(walker.x, walker.y - 60 * UNIT) : home;
-			if (here !== home) {
-				if (home) home.on = false;
-				if (here) here.on = true;
-				home = here;
-			}
-		}
-		t = smooth(t, goal, Math.min(1, dt * 1.6));
-
-		// the view keeps him a little below the middle; looking around drifts back once he moves
-		const follow = clamp(oy0 + (walker.y - 100 * UNIT) * S - surf.height * 0.58, 0, pan);
-		if (!walker.grounded || Math.abs(walker.vx) > 30) peek *= Math.exp(-dt * 2.5);
-		peek = clamp(peek, -follow, pan - follow);
-		cam = smooth(cam, follow + peek, Math.min(1, dt * 5));
-
+	const step = (dt: number, now: number) => {
+		// the sun comes up on its own at first, so it's clear time moves here
+		if (!touched && !reducedMotion) goal = Math.max(goal, Math.min(0.08, (now - born - 0.8) * 0.025));
+		t = smooth(t, goal, Math.min(1, dt * 4));
 		for (const r of rooms) {
-			r.lit = smooth(r.lit, r.on ? 1 : 0, Math.min(1, dt * (r.on ? 3 : 5)));
+			r.on = t >= (LIGHTS_AT[r.id] ?? 0.85);
+			r.lit = smooth(r.lit, r.on ? 1 : 0, Math.min(1, dt * (r.on ? 2.5 : 4)));
 		}
 	};
 
@@ -332,50 +269,19 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		}
 
 		ctx.globalCompositeOperation = 'source-over';
-
-		// drawn over the night, like the lit rooms. On a small screen the whole board is
-		// tiny, so he's drawn bigger (around his feet) to stay findable: looks only, same physics
-		const k = clamp(64 / (205 * UNIT * S), 1, 2.2);
-		walker.draw(ctx, mul(V, [k, 0, 0, k, walker.x * (1 - k), walker.y * (1 - k)]), surf.dpr);
 	};
 
 	// ------------------------------------------------------------------ input
-
-	const look = (px: number) => {
-		peek += px;
+	const walk = (by: number) => {
+		touched = true;
+		goal = clamp(goal + by, 0, 1);
 	};
 
-	// mouse: drag the board to look around.
-	// touch: hold to one side of him to walk that way, tap to jump, drag up/down to look.
-	let press: {
-		id: number;
-		touch: boolean;
-		x: number;
-		y: number;
-		lastY: number;
-		at: number;
-		mode: 'undecided' | 'walk' | 'look';
-		dir: string | null;
-	} | null = null;
-
-	const sideOfHim = (cx: number) => {
-		const [hx] = apply(view(), walker.x, walker.y);
-		return cx < hx ? 'ArrowLeft' : 'ArrowRight';
-	};
-
+	// dragging the board is the same as scrolling it
+	let press: { id: number; lastY: number } | null = null;
 	const onDown = (ev: PointerEvent) => {
 		ev.preventDefault();
-		const touch = ev.pointerType !== 'mouse';
-		press = {
-			id: ev.pointerId,
-			touch,
-			x: ev.clientX,
-			y: ev.clientY,
-			lastY: ev.clientY,
-			at: ev.timeStamp,
-			mode: 'undecided',
-			dir: null,
-		};
+		press = { id: ev.pointerId, lastY: ev.clientY };
 		try {
 			canvas.setPointerCapture(ev.pointerId);
 		} catch {
@@ -383,58 +289,23 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		}
 	};
 	const onMove = (ev: PointerEvent) => {
-		if (press && ev.pointerId === press.id) {
-			const dx = ev.clientX - press.x;
-			const dy = ev.clientY - press.y;
-			if (press.mode === 'undecided' && Math.hypot(dx, dy) > 12) {
-				press.mode = Math.abs(dy) > Math.abs(dx) * 1.2 || !press.touch ? 'look' : 'walk';
-			}
-			if (press.mode === 'look') look(-(ev.clientY - press.lastY));
-			if (press.mode === 'walk' && press.touch) {
-				const dir = sideOfHim(ev.clientX);
-				if (dir !== press.dir) {
-					if (press.dir) walker.key(press.dir, false);
-					walker.key(dir, true);
-					press.dir = dir;
-				}
-			}
-			press.lastY = ev.clientY;
-			return;
-		}
+		if (!press || ev.pointerId !== press.id) return;
+		walk(-(ev.clientY - press.lastY) / (surf.height * 1.6));
+		press.lastY = ev.clientY;
 	};
 	const onUp = (ev: PointerEvent) => {
-		if (!press || ev.pointerId !== press.id) return;
-		if (press.dir) walker.key(press.dir, false);
-		const quick = press.mode === 'undecided' && ev.timeStamp - press.at < 260;
-		if (press.touch && quick) {
-			walker.key('ArrowUp', true);
-			walker.key('ArrowUp', false);
-		}
-		press = null;
+		if (press && ev.pointerId === press.id) press = null;
 	};
-	// a held finger that hasn't moved starts walking after a moment
-	const holdTimer = window.setInterval(() => {
-		if (press && press.touch && press.mode === 'undecided' && performance.now() - press.at > 220) {
-			press.mode = 'walk';
-			press.dir = sideOfHim(press.x);
-			walker.key(press.dir, true);
-		}
-	}, 50);
-
 	const onWheel = (ev: WheelEvent) => {
 		ev.preventDefault();
 		const px = ev.deltaMode === 1 ? ev.deltaY * 16 : ev.deltaMode === 2 ? ev.deltaY * surf.height : ev.deltaY;
-		look(px);
+		walk(px / (surf.height * 3.2));
 	};
 	const onKey = (ev: KeyboardEvent) => {
-		if (walker.key(ev.key, true)) ev.preventDefault();
-		else if (ev.key === 'ArrowDown' || ev.key === 'PageDown') look(surf.height * 0.4);
-		else if (ev.key === 'PageUp') look(-surf.height * 0.4);
+		if (ev.key === 'ArrowDown' || ev.key === 'PageDown') walk(0.08);
+		else if (ev.key === 'ArrowUp' || ev.key === 'PageUp') walk(-0.08);
 		else return;
 		ev.preventDefault();
-	};
-	const onKeyUp = (ev: KeyboardEvent) => {
-		walker.key(ev.key, false);
 	};
 
 	canvas.addEventListener('pointerdown', onDown);
@@ -443,34 +314,28 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	addEventListener('pointercancel', onUp);
 	canvas.addEventListener('wheel', onWheel, { passive: false });
 	addEventListener('keydown', onKey);
-	addEventListener('keyup', onKeyUp);
 
-	if (import.meta.env.DEV) (window as any).__rooms = { rooms, walker, get t() { return t; }, get cam() { return cam; }, toScreen: (x: number, y: number) => apply(view(), x, y) };
+	if (import.meta.env.DEV)
+		(window as any).__rooms = {
+			rooms,
+			get t() { return t; },
+			set goal(v: number) { goal = v; touched = true; },
+		};
 
-	// a little hop soon after he appears: he's someone, and he can move
-	const hello = reducedMotion
-		? 0
-		: window.setTimeout(() => {
-				if (!walker.moved) walker.hop();
-			}, 1500);
-
-	cam = clamp(oy0 + (walker.y - 100 * UNIT) * S - surf.height * 0.58, 0, pan);
-	const stop = loop((dt) => {
-		step(dt);
+	born = performance.now() / 1000;
+	const stop = loop((dt, now) => {
+		step(dt, now);
 		render();
 	});
 
 	return () => {
 		stop();
-		clearTimeout(hello);
-		clearInterval(holdTimer);
 		canvas.removeEventListener('pointerdown', onDown);
 		removeEventListener('pointermove', onMove);
 		removeEventListener('pointerup', onUp);
 		removeEventListener('pointercancel', onUp);
 		canvas.removeEventListener('wheel', onWheel);
 		removeEventListener('keydown', onKey);
-		removeEventListener('keyup', onKeyUp);
 		surf.destroy();
 	};
 }
