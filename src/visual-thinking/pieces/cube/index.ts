@@ -2,29 +2,20 @@
 // column, a white block tipped on top, and the big brushy black cube balanced on that,
 // with paper scraps poking out of it and a stick tied across its top with string.
 //
-//  move / drag / tilt the phone   it leans left and right with you; each stacked part
-//                                 follows a beat late, like a balancing act, and the view
-//                                 turns a little so you can see round it. Let go and it
-//                                 sways back to rest.
+//  click / tap a part   knock it: it and everything balanced on it fall, tumble and
+//                        land on the floor. Once it all lies still, the pieces lift
+//                        back up one by one and balance themselves again.
+//                        Click the fallen pieces to kick them about.
+//  move                  the view turns a little with you, so you can see round it.
 
 import * as THREE from 'three';
+import * as CANNON from 'cannon-es';
 import type { PieceContext } from '../../types';
 import { loop } from '../../lib/surface';
 
 const WALL = '#e8e6e1';
-const MAX_LEAN = 0.11; // radians the whole sculpture leans at the edge of the screen
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
-
-/** a part that leans on the one below it, lagging behind and overshooting a little */
-interface Joint {
-	group: THREE.Group;
-	angle: number;
-	vel: number;
-	k: number; // springiness back to upright
-	c: number; // damping
-	couple: number; // how hard the part below's swing throws it
-}
 
 export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	// ------------------------------------------------------------------ renderer
@@ -37,7 +28,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	const canvas = renderer.domElement;
 	canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;';
 	canvas.setAttribute('role', 'img');
-	canvas.setAttribute('aria-label', 'a balancing sculpture of white blocks and a black cube; move to make it lean');
+	canvas.setAttribute('aria-label', 'a balancing sculpture of white blocks and a black cube; click a part to knock it over');
 	root.appendChild(canvas);
 
 	const scene = new THREE.Scene();
@@ -222,66 +213,168 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	fill.position.set(3, 1.5, -1);
 	scene.add(fill);
 
-	// ------------------------------------------------------------------ balancing
-	const base: Joint = { group: sculpture, angle: 0, vel: 0, k: 26, c: 6.5, couple: 0 };
-	const chain: Joint[] = [
-		{ group: col, angle: 0, vel: 0, k: 70, c: 4.5, couple: 0.5 },
-		{ group: blockPivot, angle: 0, vel: 0, k: 55, c: 3.6, couple: 0.8 },
-		{ group: cubePivot, angle: 0, vel: 0, k: 38, c: 2.8, couple: 1.1 },
-	];
-	const rest = chain.map((j) => j.group.rotation.z);
+	// ------------------------------------------------------------------ physics
+	// The three balanced parts come off their parents and become loose objects in the
+	// world, each with its own body. Standing, they're held still exactly where the
+	// sculpture puts them (it balances better than real physics would allow); knocked,
+	// they're let go.
+	scene.updateMatrixWorld(true);
+	const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -18, 0) });
+	world.allowSleep = true;
+	world.defaultContactMaterial.friction = 0.55;
+	world.defaultContactMaterial.restitution = 0.18;
+	world.addBody(new CANNON.Body({ type: CANNON.Body.STATIC, shape: new CANNON.Plane(), quaternion: new CANNON.Quaternion().setFromEuler(-Math.PI / 2, 0, 0) }));
+	// unseen walls, far enough out that they're only felt when a piece would roll off screen
+	for (const [x, z, ry] of [[1.7, 0, -Math.PI / 2], [-1.7, 0, Math.PI / 2], [0, 1.5, Math.PI], [0, -1.5, 0]] as const) {
+		const wall = new CANNON.Body({ type: CANNON.Body.STATIC, shape: new CANNON.Plane() });
+		wall.position.set(x, 0, z);
+		wall.quaternion.setFromEuler(0, ry, 0);
+		world.addBody(wall);
+	}
+	{
+		// the base doesn't move: the plate and the foam tube lying on it
+		const b = new CANNON.Body({ type: CANNON.Body.STATIC });
+		b.addShape(new CANNON.Box(new CANNON.Vec3(0.5, 0.02, 0.5)), new CANNON.Vec3(0, 0.02, 0));
+		b.addShape(new CANNON.Box(new CANNON.Vec3(0.29, 0.1, 0.21)), new CANNON.Vec3(0, 0.14, 0.04));
+		world.addBody(b);
+	}
 
-	let aim = 0; // -1 .. 1, where the hand (or the phone's tilt) is asking it to lean
-	let shown = 0; // the same, smoothed, for the camera
-	let lastInput = -10;
-	let clock = 0;
+	interface Part {
+		obj: THREE.Object3D;
+		body: CANNON.Body;
+		mass: number;
+		home: { p: THREE.Vector3; q: THREE.Quaternion };
+	}
+	const makePart = (obj: THREE.Object3D, half: [number, number, number], offset: [number, number, number], mass: number): Part => {
+		scene.attach(obj); // keeps where it is in the world, now free of the stack
+		const body = new CANNON.Body({ mass, type: CANNON.Body.KINEMATIC, sleepSpeedLimit: 0.12, sleepTimeLimit: 0.6 });
+		body.addShape(new CANNON.Box(new CANNON.Vec3(...half)), new CANNON.Vec3(...offset));
+		body.position.set(obj.position.x, obj.position.y, obj.position.z);
+		body.quaternion.set(obj.quaternion.x, obj.quaternion.y, obj.quaternion.z, obj.quaternion.w);
+		body.linearDamping = 0.05;
+		body.angularDamping = 0.12;
+		world.addBody(body);
+		return { obj, body, mass, home: { p: obj.position.clone(), q: obj.quaternion.clone() } };
+	};
+	// bottom to top: knocking one brings down everything above it
+	const parts: Part[] = [
+		makePart(cube, [E / 2, E / 2, E / 2], [0, 0, 0], 0.7),
+		makePart(block, [BLOCK[0] / 2, BLOCK[1] / 2, BLOCK[2] / 2], [0, 0, 0], 0.45),
+		makePart(col, [S / 2, H / 2, S / 2], [0, H / 2, 0], 0.9),
+	].reverse();
 
-	const step = (dt: number) => {
-		clock += dt;
-		const idle = clock - lastInput > 2.5;
-		// left alone, it breathes: the smallest sway, like it's always just about balancing
-		const breathe = idle && !reducedMotion ? Math.sin(clock * 0.9) * 0.18 : 0;
-		const want = idle ? breathe : aim;
-		const targetLean = -want * MAX_LEAN;
+	type Mode = 'standing' | 'fallen' | 'restacking';
+	let mode: Mode = 'standing';
+	let still = 0; // how long everything loose has been lying still
+	let fallenFor = 0;
+	let restackT = 0;
+	const from: { p: THREE.Vector3; q: THREE.Quaternion }[] = parts.map(() => ({ p: new THREE.Vector3(), q: new THREE.Quaternion() }));
 
-		const prevVel = base.vel;
-		base.vel += ((targetLean - base.angle) * base.k - base.vel * base.c) * dt;
-		base.angle += base.vel * dt;
-		let parentAcc = (base.vel - prevVel) / Math.max(dt, 1e-3);
-		for (const j of chain) {
-			const pv = j.vel;
-			// each part is thrown by the swing of the parts below it, then springs back upright
-			j.vel += (-j.angle * j.k - j.vel * j.c - parentAcc * j.couple * 0.4) * dt;
-			j.vel = clamp(j.vel, -3, 3);
-			j.angle = clamp(j.angle + j.vel * dt, -0.25, 0.25);
-			parentAcc += (j.vel - pv) / Math.max(dt, 1e-3);
+	const knock = (i: number, point: THREE.Vector3, dir: THREE.Vector3) => {
+		if (mode === 'restacking') return;
+		for (let j = i; j < parts.length; j++) {
+			const b = parts[j].body;
+			if (b.type !== CANNON.Body.DYNAMIC) {
+				b.type = CANNON.Body.DYNAMIC;
+				b.mass = parts[j].mass;
+				b.updateMassProperties();
+				b.velocity.setZero();
+				b.angularVelocity.setZero();
+			}
+			b.wakeUp();
 		}
-		base.group.rotation.z = base.angle;
-		chain.forEach((j, i) => (j.group.rotation.z = rest[i] + j.angle));
+		const b = parts[i].body;
+		const push = dir
+			.clone()
+			.setY(0)
+			.normalize()
+			.multiplyScalar((reducedMotion ? 1.4 : 2.6) * (i === 0 ? 1.6 : 1))
+			.setY(0.9);
+		b.applyImpulse(new CANNON.Vec3(push.x * b.mass, push.y * b.mass, push.z * b.mass), new CANNON.Vec3(point.x, point.y, point.z));
+		mode = 'fallen';
+		still = 0;
+		fallenFor = 0;
+	};
 
-		shown += (want - shown) * Math.min(1, dt * 1.5);
+	const smooth = (t: number) => t * t * (3 - 2 * t);
+	const step = (dt: number) => {
+		if (mode === 'fallen') {
+			world.step(1 / 60, dt, 4);
+			fallenFor += dt;
+			const quiet = parts.every((p) => p.body.type !== CANNON.Body.DYNAMIC || p.body.sleepState === CANNON.Body.SLEEPING || (p.body.velocity.length() < 0.08 && p.body.angularVelocity.length() < 0.1));
+			still = quiet ? still + dt : 0;
+			// a breath on the floor, then it puts itself back together
+			if (still > 1.4 || fallenFor > 9) {
+				mode = 'restacking';
+				restackT = 0;
+				parts.forEach((p, i) => {
+					from[i].p.copy(p.obj.position);
+					from[i].q.copy(p.obj.quaternion);
+					p.body.type = CANNON.Body.KINEMATIC;
+					p.body.velocity.setZero();
+					p.body.angularVelocity.setZero();
+					p.body.updateMassProperties();
+				});
+			}
+			for (const p of parts) {
+				p.obj.position.set(p.body.position.x, p.body.position.y, p.body.position.z);
+				p.obj.quaternion.set(p.body.quaternion.x, p.body.quaternion.y, p.body.quaternion.z, p.body.quaternion.w);
+			}
+		} else if (mode === 'restacking') {
+			// bottom first: each lifts in a little arc and settles onto the one below
+			restackT += dt;
+			const EACH = reducedMotion ? 0.6 : 1.1;
+			const GAPT = EACH * 0.55;
+			let done = true;
+			parts.forEach((p, i) => {
+				const t = clamp((restackT - i * GAPT) / EACH, 0, 1);
+				if (t < 1) done = false;
+				const k = smooth(t);
+				const moved = from[i].p.distanceTo(p.home.p) > 0.01;
+				p.obj.position.lerpVectors(from[i].p, p.home.p, k);
+				if (moved) p.obj.position.y += Math.sin(Math.PI * k) * 0.45;
+				p.obj.quaternion.slerpQuaternions(from[i].q, p.home.q, k);
+			});
+			if (done) {
+				mode = 'standing';
+				for (const p of parts) {
+					p.body.position.set(p.home.p.x, p.home.p.y, p.home.p.z);
+					p.body.quaternion.set(p.home.q.x, p.home.q.y, p.home.q.z, p.home.q.w);
+					p.body.previousPosition.copy(p.body.position);
+					p.body.interpolatedPosition.copy(p.body.position);
+					p.body.wakeUp();
+				}
+			}
+		}
+		shown += (aim - shown) * Math.min(1, dt * 1.5);
+		wide += ((mode === 'fallen' ? 1 : 0) - wide) * Math.min(1, dt * 1.6);
 	};
 
 	// ------------------------------------------------------------------ camera + size
+	let aim = 0; // -1 .. 1, where the hand is across the screen
+	let shown = 0;
+	let wide = 0; // 0 standing .. 1 when it's all on the floor: the view steps back to take it in
 	let w = 1;
 	let h = 1;
 	const frame = () => {
 		// keep the whole sculpture (about 1.5 wide, 2.1 tall) comfortably on screen
 		const aspect = w / h;
 		const fov = (camera.fov * Math.PI) / 180;
-		const needH = 3.2;
-		const needW = 2.0;
+		const needH = 3.2 + wide * 0.4;
+		const needW = 2.4 + wide * 1.6;
 		const distH = needH / 2 / Math.tan(fov / 2);
 		const distW = needW / 2 / (Math.tan(fov / 2) * aspect);
 		const dist = Math.max(distH, distW);
-		const az = 0.42 + shown * 0.28; // the view turns a little with the lean
-		const el = 0.2;
+		const az = 0.42 + shown * (reducedMotion ? 0.08 : 0.22); // the view turns a little with you
+		const el = 0.2 + wide * 0.18;
+		const look = target.clone();
+		look.y -= wide * 0.45;
 		camera.position.set(
-			target.x + dist * Math.cos(el) * Math.sin(az),
-			target.y + dist * Math.sin(el),
-			target.z + dist * Math.cos(el) * Math.cos(az),
+			look.x + dist * Math.cos(el) * Math.sin(az),
+			look.y + dist * Math.sin(el),
+			look.z + dist * Math.cos(el) * Math.cos(az),
 		);
-		camera.lookAt(target);
+		camera.lookAt(look);
 	};
 	const resize = () => {
 		const r = root.getBoundingClientRect();
@@ -296,61 +389,48 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	resize();
 
 	// ------------------------------------------------------------------ input
-	const toAim = (cx: number) => clamp((cx - w / 2) / (w / 2), -1, 1);
-	let dragging = false;
+	const ray = new THREE.Raycaster();
+	const ndc = new THREE.Vector2();
+	const baseMeshes = [plate, rail, chip, lying];
+	/** which part is under the pointer: its index, -1 for the base, null for nothing */
+	const pick = (cx: number, cy: number) => {
+		const r = canvas.getBoundingClientRect();
+		ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+		ray.setFromCamera(ndc, camera);
+		const hit = ray.intersectObjects([...parts.map((p) => p.obj), ...baseMeshes], true)[0];
+		if (!hit) return null;
+		let o: THREE.Object3D | null = hit.object;
+		while (o) {
+			const i = parts.findIndex((p) => p.obj === o);
+			if (i >= 0) return { i, point: hit.point };
+			o = o.parent;
+		}
+		return { i: -1, point: hit.point };
+	};
 	const onMove = (ev: PointerEvent) => {
-		if (ev.pointerType !== 'mouse' && !dragging) return;
-		aim = toAim(ev.clientX);
-		lastInput = clock;
+		aim = clamp((ev.clientX - w / 2) / (w / 2), -1, 1);
+		if (ev.pointerType === 'mouse') canvas.style.cursor = mode !== 'restacking' && pick(ev.clientX, ev.clientY) ? 'pointer' : '';
 	};
 	const onDown = (ev: PointerEvent) => {
-		dragging = true;
-		aim = toAim(ev.clientX);
-		lastInput = clock;
-		askForTilt();
+		const got = pick(ev.clientX, ev.clientY);
+		if (!got) return;
+		ev.preventDefault();
+		// the base can't fall, so a knock on it shakes loose everything on it
+		knock(Math.max(0, got.i), got.point, ray.ray.direction.clone());
 	};
-	const onUp = () => {
-		dragging = false;
-	};
-	const onLeave = () => {
-		aim = 0;
-	};
-	// phones: lean the phone and it leans (iOS asks for permission on the first touch)
-	let tiltAsked = false;
-	const onTilt = (ev: DeviceOrientationEvent) => {
-		if (ev.gamma == null || dragging) return;
-		aim = clamp(ev.gamma / 30, -1, 1);
-		lastInput = clock;
-	};
-	const askForTilt = () => {
-		if (tiltAsked) return;
-		tiltAsked = true;
-		const D = window.DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
-		if (D && typeof D.requestPermission === 'function') {
-			D.requestPermission()
-				.then((r) => r === 'granted' && addEventListener('deviceorientation', onTilt))
-				.catch(() => {});
-		}
-	};
-	if (window.DeviceOrientationEvent && typeof (window.DeviceOrientationEvent as any).requestPermission !== 'function') {
-		addEventListener('deviceorientation', onTilt);
-		tiltAsked = true;
-	}
 
 	addEventListener('pointermove', onMove);
 	canvas.addEventListener('pointerdown', onDown);
-	addEventListener('pointerup', onUp);
-	addEventListener('pointercancel', onUp);
-	document.documentElement.addEventListener('pointerleave', onLeave);
 
 	if (import.meta.env.DEV)
 		(window as any).__cube = {
-			set aim(v: number) {
-				aim = v;
-				lastInput = clock;
+			knock: (i = 2) => knock(i, parts[i].obj.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, i === 0 ? 0.5 : 0.1, 0)), new THREE.Vector3(-1, 0, -0.3)),
+			/** run the clock forward, for checking without a visible tab */
+			run(sec: number) {
+				for (let t = 0; t < sec; t += 1 / 60) step(1 / 60);
 			},
 			get state() {
-				return { lean: base.angle, parts: chain.map((j) => j.angle), shown };
+				return { mode, still, parts: parts.map((p) => p.body.position.toArray().map((v) => +v.toFixed(2))) };
 			},
 		};
 
@@ -365,10 +445,6 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		ro.disconnect();
 		removeEventListener('pointermove', onMove);
 		canvas.removeEventListener('pointerdown', onDown);
-		removeEventListener('pointerup', onUp);
-		removeEventListener('pointercancel', onUp);
-		document.documentElement.removeEventListener('pointerleave', onLeave);
-		removeEventListener('deviceorientation', onTilt);
 		for (const g of geos) g.dispose();
 		for (const m of [foam, foamInside, paper, black, stickMat, string, wood, floorMat]) m.dispose();
 		blackTex.dispose();
