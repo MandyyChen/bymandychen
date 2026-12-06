@@ -1,11 +1,11 @@
 // Three pencil still lifes of old tools for making art, each sheet doing what its
-// tool did, silently.
+// tool did.
 //
 //  zoetrope   drag to spin the drum. It keeps turning and slows down; while it
 //             turns, the slits scroll past and the figures inside walk, flickering
 //             the way they do through the slits.
-//  horn       tap it: pencil sound waves ripple out of the bell and the swirls
-//             around it wobble.
+//  horn       tap it and it plays: the next note of a little tune, brassy and a bit
+//             crackly like an old record, while the swirls around it wobble.
 //  ink        move over the sheet (drag on touch): graphite script flows out of
 //             the bottle's mouth along your path and slowly rubs away.
 
@@ -267,25 +267,93 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	};
 
 	// ------------------------------------------------------------------ horn
-	interface Ring {
-		born: number;
-		seed: number;
-	}
-	const rings: Ring[] = [];
 	let wob = 0; // how hard the swirls are wobbling
 	let wobT = 0;
-	const RING_LIFE = 2.2;
-	const RING_SPEED = 420;
 
-	const sound = (now: number) => {
-		const n = reducedMotion ? 1 : 3;
-		for (let i = 0; i < n; i++) rings.push({ born: now + i * 0.18, seed: (Math.random() * 1e9) | 0 });
+	// the horn really plays: a brassy note through a tinny old bell, each tap the next
+	// note of a little tune, with a breath of crackle like an old record
+	let audio: AudioContext | null = null;
+	const TUNE = [392, 440, 523.25, 440, 392, 329.63, 293.66, 329.63, 392, 523.25, 587.33, 523.25];
+	let noteAt = 0;
+	const play = () => {
+		if (!audio) {
+			try {
+				audio = new AudioContext();
+			} catch {
+				return;
+			}
+		}
+		const A = audio;
+		if (A.state === 'suspended') A.resume();
+		const t = A.currentTime + 0.01;
+		const f = TUNE[noteAt++ % TUNE.length];
+		const dur = 0.9;
+
+		// the bell: cut the lows and highs, ring a little around 1.4 kHz
+		const out = A.createGain();
+		out.gain.value = 0.32;
+		const hp = A.createBiquadFilter();
+		hp.type = 'highpass';
+		hp.frequency.value = 220;
+		const bell = A.createBiquadFilter();
+		bell.type = 'peaking';
+		bell.frequency.value = 1400;
+		bell.Q.value = 1.4;
+		bell.gain.value = 7;
+		hp.connect(bell).connect(out).connect(A.destination);
+
+		// the note: two slightly detuned saws, a brassy filter swell and a soft vibrato
+		const env = A.createGain();
+		env.gain.setValueAtTime(0, t);
+		env.gain.linearRampToValueAtTime(0.5, t + 0.06);
+		env.gain.setTargetAtTime(0.32, t + 0.06, 0.15);
+		env.gain.setTargetAtTime(0, t + dur - 0.25, 0.12);
+		const lp = A.createBiquadFilter();
+		lp.type = 'lowpass';
+		lp.Q.value = 2;
+		lp.frequency.setValueAtTime(f * 1.5, t);
+		lp.frequency.linearRampToValueAtTime(f * 6, t + 0.08);
+		lp.frequency.setTargetAtTime(f * 3, t + 0.08, 0.2);
+		lp.connect(env).connect(hp);
+		const vib = A.createOscillator();
+		vib.frequency.value = 5.2;
+		const vibAmt = A.createGain();
+		vibAmt.gain.setValueAtTime(0, t);
+		vibAmt.gain.linearRampToValueAtTime(f * 0.008, t + 0.4);
+		vib.connect(vibAmt);
+		for (const det of [-6, 5]) {
+			const o = A.createOscillator();
+			o.type = 'sawtooth';
+			o.frequency.value = f;
+			o.detune.value = det;
+			vibAmt.connect(o.frequency);
+			o.connect(lp);
+			o.start(t);
+			o.stop(t + dur + 0.3);
+		}
+		vib.start(t);
+		vib.stop(t + dur + 0.3);
+
+		// crackle
+		const n = Math.floor(A.sampleRate * dur);
+		const buf = A.createBuffer(1, n, A.sampleRate);
+		const d = buf.getChannelData(0);
+		for (let i = 0; i < n; i++) d[i] = Math.random() < 0.0016 ? (Math.random() * 2 - 1) * 0.6 : (Math.random() * 2 - 1) * 0.015;
+		const crackle = A.createBufferSource();
+		crackle.buffer = buf;
+		const cg = A.createGain();
+		cg.gain.value = 0.5;
+		crackle.connect(cg).connect(hp);
+		crackle.start(t);
+	};
+
+	const sound = (_now: number) => {
+		play();
 		wob = Math.min(2.2, wob + (reducedMotion ? 0.3 : 1));
 	};
 
 	const drawHorn = (now: number) => {
 		const [mx, my] = MU.mouth;
-		const [rx0, ry0] = MU.mouthR;
 		// the swirls, wobbling about the bell
 		const a = reducedMotion ? 0 : wob;
 		{
@@ -299,36 +367,6 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 			ctx.translate(-mx, -my);
 			ctx.drawImage(swImg, sx, sy, sw, sh);
 			ctx.restore();
-		}
-		// sound waves: broken pencil arcs growing out of the bell
-		for (let i = rings.length - 1; i >= 0; i--) {
-			const age = now - rings[i].born;
-			if (age > RING_LIFE) {
-				rings.splice(i, 1);
-				continue;
-			}
-			if (age < 0) continue;
-			const r = age * RING_SPEED;
-			const fade = Math.sin(Math.PI * clamp(age / RING_LIFE, 0, 1)) * (1 - age / RING_LIFE * 0.4);
-			const rx = rx0 + r * 0.9;
-			const ry = ry0 + r;
-			const rnd = rand(rings[i].seed);
-			// a few arcs with gaps, each its own pencil stroke
-			const start = rnd() * TAU;
-			const segs = 5 + ((rnd() * 3) | 0);
-			for (let s = 0; s < segs; s++) {
-				const a0 = start + (s / segs) * TAU + rnd() * 0.25;
-				const a1 = a0 + (TAU / segs) * (0.45 + rnd() * 0.35);
-				const pts: [number, number][] = [];
-				const n = Math.max(6, Math.ceil(((a1 - a0) * (rx + ry)) / 18));
-				const wig = rnd() * 10;
-				for (let k = 0; k <= n; k++) {
-					const th = a0 + ((a1 - a0) * k) / n;
-					const wr = 1 + 0.012 * Math.sin(th * 5 + wig);
-					pts.push([mx + Math.cos(th) * rx * wr, my + Math.sin(th) * ry * wr]);
-				}
-				graphite(ctx, pts, 6.5, fade * (0.7 + rnd() * 0.3), rings[i].seed + s);
-			}
 		}
 	};
 
@@ -526,7 +564,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 				for (const [u, v] of pts) write(u, v, nowS());
 			},
 			get state() {
-				return { angle, vel, spinning, rings: rings.length, strokes: strokes.length, wob };
+				return { angle, vel, spinning, strokes: strokes.length, wob };
 			},
 		};
 
@@ -534,6 +572,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 
 	return () => {
 		stop();
+		audio?.close();
 		canvas.removeEventListener('pointerdown', onDown);
 		removeEventListener('pointermove', onMove);
 		removeEventListener('pointerup', onUp);
