@@ -113,9 +113,11 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		m: [1, 0, 0, 1, 0, 0],
 		inv: [1, 0, 0, 1, 0, 0],
 	});
-	const zo = sheet(zImg, -0.014);
-	const mu = sheet(mImg, 0.012);
-	const ink = sheet(iImg, -0.009);
+	// the sheets were photographed on their sides: a quarter turn stands each tool upright
+	const UP = -Math.PI / 2;
+	const zo = sheet(zImg, UP - 0.014);
+	const mu = sheet(mImg, UP + 0.012);
+	const ink = sheet(iImg, UP - 0.009);
 	const sheets = [zo, mu, ink];
 
 	// the slit band, warped around the drum each frame
@@ -163,19 +165,24 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		const H = sf.height;
 		const portrait = W / H < 1.05;
 		const GAP = 90;
-		// always side by side, in a row
-		zo.pos = [0, 0];
-		mu.pos = [zo.w + GAP, -40];
-		ink.pos = [zo.w + GAP + mu.w + GAP, 60];
+		// always side by side, in a row; each sheet is turned a quarter, so it stands h wide and w tall
+		const at = (sh: Sheet, left: number, top: number) => {
+			sh.pos = [left + sh.h / 2 - sh.w / 2, top + sh.w / 2 - sh.h / 2];
+		};
+		at(zo, 0, 0);
+		at(mu, zo.h + GAP, -40);
+		at(ink, zo.h + GAP + mu.h + GAP, 60);
 		let x0 = Infinity;
 		let y0 = Infinity;
 		let x1 = -Infinity;
 		let y1 = -Infinity;
-		for (const s of sheets) {
-			x0 = Math.min(x0, s.pos[0]);
-			y0 = Math.min(y0, s.pos[1]);
-			x1 = Math.max(x1, s.pos[0] + s.w);
-			y1 = Math.max(y1, s.pos[1] + s.h);
+		for (const sh of sheets) {
+			const cx = sh.pos[0] + sh.w / 2;
+			const cy = sh.pos[1] + sh.h / 2;
+			x0 = Math.min(x0, cx - sh.h / 2);
+			y0 = Math.min(y0, cy - sh.w / 2);
+			x1 = Math.max(x1, cx + sh.h / 2);
+			y1 = Math.max(y1, cy + sh.w / 2);
 		}
 		const k = Math.min((W * (portrait ? 0.92 : 0.9)) / (x1 - x0), (H * (portrait ? 0.8 : 0.84)) / (y1 - y0));
 		const ox = (W - (x1 - x0) * k) / 2 - x0 * k;
@@ -472,8 +479,10 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		if (dragging) {
 			const t = nowS();
 			const dt = Math.max(0.008, t - lastT);
-			// turn the drum by how far the hand moved along its surface
-			const d = ((y - lastY) + (x - lastX) * 0.3) / scale / Z.band.r;
+			// turn the drum by how far the hand moved along its surface (in the sheet's own frame)
+			const [u0, v0] = local(zo, lastX, lastY);
+			const [u1, v1] = local(zo, x, y);
+			const d = ((v1 - v0) + (u1 - u0) * 0.3) / Z.band.r;
 			angle += d;
 			const v = clamp(d / dt, -MAXV, MAXV);
 			vel = vel * 0.5 + v * 0.5;
