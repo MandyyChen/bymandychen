@@ -4,7 +4,7 @@
 //  look   with the camera on, each rectangle shows you, redrawn live as charcoal: a
 //         different crop in each (an eye, your face, a strip of you), mirrored, a little
 //         behind in time, so you're collaged into her portrait. The camera is asked for
-//         on your first click or tap. Nothing is recorded or sent anywhere: the video
+//         as soon as she's on the wall. Nothing is recorded or sent anywhere: the video
 //         never leaves this page.
 //  no camera: the rectangles hold slowly drifting charcoal smoke.
 
@@ -166,6 +166,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	let video: HTMLVideoElement | null = null;
 	let stream: MediaStream | null = null;
 	let asking = false;
+	let gone = false;
 	let still: CanvasImageSource | null = null; // dev: feed a still image through the same path
 	const startCamera = async () => {
 		if (stream || asking || !navigator.mediaDevices?.getUserMedia) return;
@@ -177,18 +178,16 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 			video.playsInline = true;
 			video.srcObject = stream;
 			await video.play();
+			if (gone) throw 0; // moved on to the next piece while the browser was asking
 		} catch {
+			stream?.getTracks().forEach((t) => t.stop());
 			stream = null; // refused or no camera: the smoke stays
 			video = null;
 		}
 		asking = false;
-		canvas_.style.cursor = '';
 	};
-	// if the camera was already allowed on this site, start without waiting for a click
-	(navigator.permissions as any)
-		?.query?.({ name: 'camera' })
-		.then((s: PermissionStatus) => s.state === 'granted' && startCamera())
-		.catch(() => {});
+	// ask for the camera as soon as she's on the wall (a click asks again if it was dismissed)
+	startCamera();
 
 	const capture = (t: number) => {
 		const src: CanvasImageSource | null = still ?? (video && video.readyState >= 2 ? video : null);
@@ -238,7 +237,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	const canvas_ = surf.canvas;
 	const ctx = surf.ctx;
 	canvas_.setAttribute('role', 'img');
-	canvas_.setAttribute('aria-label', 'a charcoal portrait of a woman in a veil with black rectangles over it; click to let the camera put you in the rectangles');
+	canvas_.setAttribute('aria-label', 'a charcoal portrait of a woman in a veil with black rectangles over it; with the camera on, you appear in the rectangles');
 
 	const toScreen = ([x, y]: Pt): Pt => [ox + x * k, oy + y * k];
 
@@ -324,7 +323,6 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		startCamera();
 	};
 	canvas_.addEventListener('pointerdown', onDown);
-	canvas_.style.cursor = 'pointer';
 
 	if (import.meta.env.DEV)
 		(window as any).__portrait = {
@@ -338,6 +336,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		};
 
 	return () => {
+		gone = true;
 		stop();
 		canvas_.removeEventListener('pointerdown', onDown);
 		stream?.getTracks().forEach((t) => t.stop());
