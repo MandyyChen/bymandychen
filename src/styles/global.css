@@ -249,11 +249,6 @@ a {
 	text-underline-offset: 2px;
 }
 
-.folder-note {
-	margin: 0 0 0 2em;
-	max-width: 40rem;
-}
-
 @media (max-width: 640px) {
 	.page {
 		padding: 1.75rem 1.35rem 4rem;
@@ -280,8 +275,7 @@ a {
 		margin-left: 0;
 	}
 	.cat-list,
-	.soon,
-	.folder-note {
+	.soon {
 		margin-left: 0;
 	}
 	.cover::after {

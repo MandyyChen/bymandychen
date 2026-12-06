@@ -5,16 +5,11 @@ import { Image } from 'astro:assets';
 import Page from '../layouts/Page.astro';
 
 const PORTFOLIO_URL = 'https://mandyychen.com';
-const CATEGORIES = ['hardware for people', 'visual thinking', 'computer vision', 'thoughts', 'memo'];
-const CLICKABLE = new Set(['hardware for people', 'memo']);
+const CATEGORIES = ['hardware for people', 'visual thinking'];
+const CLICKABLE = new Set(['hardware for people']);
 // folders that open their own page instead of an entry list
 const PAGES: Record<string, string> = { 'visual thinking': '/visual-thinking/' };
 const catId = (c: string) => 'cat-' + c.replace(/\s+/g, '-').toLowerCase();
-
-// a folder can show a fixed note instead of an entry list
-const FOLDER_TEXT: Record<string, string> = {
-	memo: 'welcome to one of my internet homes, happy to have you here! i created this to document my learnings and experiment with hyperlinks on the infinite web.',
-};
 
 const entries = (await getCollection('diary')).sort(
 	(a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
@@ -119,8 +114,6 @@ const misc = rendered.filter(({ e }) => !used.has(e.id));
 									</li>
 								))}
 							</ul>
-						) : FOLDER_TEXT[f.c] ? (
-							<p class="folder-note">{FOLDER_TEXT[f.c]}</p>
 						) : (
 							<p class="soon">coming soon</p>
 						)}
