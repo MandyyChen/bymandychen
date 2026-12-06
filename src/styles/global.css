@@ -233,21 +233,21 @@ a {
 	text-decoration-thickness: 2px;
 }
 
-/* "mandy" in the bio links to the portfolio: the underline goes wavy
+/* links in the bio with a data-tip: the underline goes wavy
    and a little note pops up above it */
-.cover-intro a.me {
+.cover-intro a[data-tip] {
 	position: relative;
 	text-decoration-color: #111;
 }
 
-.cover-intro a.me:hover,
-.cover-intro a.me:focus-visible {
+.cover-intro a[data-tip]:hover,
+.cover-intro a[data-tip]:focus-visible {
 	text-decoration-style: wavy;
 	text-decoration-thickness: 1.5px;
 	text-underline-offset: 5px;
 }
 
-.cover-intro a.me::after {
+.cover-intro a[data-tip]::after {
 	content: attr(data-tip);
 	position: absolute;
 	left: 50%;
@@ -265,14 +265,14 @@ a {
 	transition: opacity 0.15s ease, transform 0.35s cubic-bezier(0.34, 1.6, 0.64, 1);
 }
 
-.cover-intro a.me:hover::after,
-.cover-intro a.me:focus-visible::after {
+.cover-intro a[data-tip]:hover::after,
+.cover-intro a[data-tip]:focus-visible::after {
 	opacity: 1;
 	transform: translate(-50%, 0) scale(1) rotate(-3deg);
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.cover-intro a.me::after {
+	.cover-intro a[data-tip]::after {
 		transition: none;
 	}
 }
