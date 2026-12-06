@@ -4,8 +4,9 @@
 //  zoetrope   drag to spin the drum. It keeps turning and slows down; while it
 //             turns, the slits scroll past and the figures inside walk, flickering
 //             the way they do through the slits.
-//  horn       tap it and it plays: the next note of a little tune, brassy and a bit
-//             crackly like an old record, while the swirls around it wobble.
+//  horn       tap it and the record in the bell spins up and plays, like a wind-up
+//             gramophone: tinny, hissing and crackling, and as it runs down the music
+//             sags slower and lower until it stops. Tap again to wind it back up.
 //  ink        move over the sheet (drag on touch): graphite script flows out of
 //             the bottle's mouth along your path and slowly rubs away.
 
@@ -267,105 +268,155 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	};
 
 	// ------------------------------------------------------------------ horn
-	let wob = 0; // how hard the swirls are wobbling
-	let wobT = 0;
+	// The dark disc in the bell is a record. A tap gives it a push: it spins up, and
+	// while it spins it plays, the way a wind-up gramophone does: a narrow, tinny band of
+	// sound with hiss and crackle, a slight wobble in pitch, and as it slows the music
+	// sags lower and slower until it stops.
+	const DISC = { cx: 722, cy: 640, rx: 172, ry: 252 }; // in the sheet's own px
+	const R = 256;
+	const disc = document.createElement('canvas');
+	disc.width = disc.height = R * 2;
+	{
+		const g = disc.getContext('2d')!;
+		g.drawImage(mImg, DISC.cx - DISC.rx, DISC.cy - DISC.ry, DISC.rx * 2, DISC.ry * 2, 0, 0, R * 2, R * 2);
+		// round, with a soft rim so the spinning copy melts into the drawn one
+		g.globalCompositeOperation = 'destination-in';
+		const gr = g.createRadialGradient(R, R, R * 0.86, R, R, R);
+		gr.addColorStop(0, 'rgba(0,0,0,1)');
+		gr.addColorStop(1, 'rgba(0,0,0,0)');
+		g.fillStyle = gr;
+		g.fillRect(0, 0, R * 2, R * 2);
+	}
+	let spin = 0; // turns of the record
+	let rpm = 0; // 0..1 of full speed
+	const FULL = 0.75; // turns per second at full speed (a 78 turns 1.3; slower reads better)
 
-	// the horn really plays: a brassy note through a tinny old bell, each tap the next
-	// note of a little tune, with a breath of crackle like an old record
 	let audio: AudioContext | null = null;
-	const TUNE = [392, 440, 523.25, 440, 392, 329.63, 293.66, 329.63, 392, 523.25, 587.33, 523.25];
-	let noteAt = 0;
-	const play = () => {
+	let record: AudioBufferSourceNode | null = null;
+	let level: GainNode | null = null;
+	let pressing: Promise<AudioBuffer> | null = null;
+
+	/** press the record: a little old dance tune, as heard through a horn */
+	const press = (rate: number) => {
+		const secs = 12.8; // 8 bars at 150 bpm in 4/4, so it loops on the bar
+		const off = new OfflineAudioContext(1, Math.ceil(rate * secs), rate);
+		const bell = off.createBiquadFilter();
+		bell.type = 'bandpass';
+		bell.frequency.value = 1100;
+		bell.Q.value = 0.55; // roughly 300 Hz to 3 kHz, the horn's whole range
+		const honk = off.createBiquadFilter();
+		honk.type = 'peaking';
+		honk.frequency.value = 1500;
+		honk.Q.value = 2;
+		honk.gain.value = 6;
+		bell.connect(honk).connect(off.destination);
+		const beat = 60 / 150;
+		const note = (f: number, t: number, len: number, type: OscillatorType, vol: number) => {
+			const o = off.createOscillator();
+			o.type = type;
+			o.frequency.value = f;
+			const e = off.createGain();
+			e.gain.setValueAtTime(0, t);
+			e.gain.linearRampToValueAtTime(vol, t + 0.012);
+			e.gain.setTargetAtTime(vol * 0.5, t + 0.012, len * 0.25);
+			e.gain.setTargetAtTime(0, t + len * 0.85, 0.04);
+			o.connect(e).connect(bell);
+			o.start(t);
+			o.stop(t + len + 0.3);
+		};
+		const hz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
+		// a jaunty two-step in C: melody (midi, beats) ...
+		const tune: [number, number][] = [
+			[72, 1], [76, 1], [79, 1.5], [76, 0.5], [77, 1], [74, 1], [71, 2],
+			[74, 1], [77, 1], [81, 1.5], [79, 0.5], [77, 1], [76, 1], [72, 2],
+			[72, 1], [76, 1], [79, 1.5], [81, 0.5], [79, 1], [76, 1], [74, 1], [72, 1],
+			[71, 1], [74, 1], [79, 1], [77, 1], [76, 1], [74, 1], [72, 2],
+		];
+		let t = 0;
+		for (const [m, b] of tune) {
+			note(hz(m), t * beat, b * beat * 0.92, 'square', 0.16);
+			note(hz(m) * 2.003, t * beat, b * beat * 0.6, 'triangle', 0.05);
+			t += b;
+		}
+		// ... and an oom-pah underneath
+		const roots = [48, 48, 43, 43, 50, 50, 48, 48];
+		for (let bar = 0; bar < 8; bar++) {
+			const r = roots[bar];
+			const chord = r === 43 ? [59, 62, 65] : r === 50 ? [62, 65, 69] : [60, 64, 67];
+			for (let k = 0; k < 4; k++) {
+				const at = (bar * 4 + k) * beat;
+				if (k % 2 === 0) note(hz(k === 0 ? r : r + 7), at, beat * 0.7, 'sawtooth', 0.12);
+				else for (const c of chord) note(hz(c), at, beat * 0.35, 'square', 0.035);
+			}
+		}
+		// the record itself: hiss, crackle, and a soft tick once a turn
+		const n = off.length;
+		const buf = off.createBuffer(1, n, rate);
+		const d = buf.getChannelData(0);
+		let last = 0;
+		for (let i = 0; i < n; i++) {
+			const w = Math.random() * 2 - 1;
+			last = last * 0.6 + w * 0.4;
+			d[i] = last * 0.05 + (Math.random() < 0.0009 ? w * 0.7 : 0);
+			if (i % Math.round(rate / 1.3) < 40) d[i] += Math.sin(i * 0.4) * 0.05;
+		}
+		const surface = off.createBufferSource();
+		surface.buffer = buf;
+		const sg = off.createGain();
+		sg.gain.value = 0.9;
+		surface.connect(sg).connect(bell);
+		surface.start(0);
+		return off.startRendering();
+	};
+
+	const wind = async () => {
 		if (!audio) {
 			try {
 				audio = new AudioContext();
 			} catch {
 				return;
 			}
+			pressing = press(audio.sampleRate);
 		}
-		const A = audio;
-		if (A.state === 'suspended') A.resume();
-		const t = A.currentTime + 0.01;
-		const f = TUNE[noteAt++ % TUNE.length];
-		const dur = 0.9;
-
-		// the bell: cut the lows and highs, ring a little around 1.4 kHz
-		const out = A.createGain();
-		out.gain.value = 0.32;
-		const hp = A.createBiquadFilter();
-		hp.type = 'highpass';
-		hp.frequency.value = 220;
-		const bell = A.createBiquadFilter();
-		bell.type = 'peaking';
-		bell.frequency.value = 1400;
-		bell.Q.value = 1.4;
-		bell.gain.value = 7;
-		hp.connect(bell).connect(out).connect(A.destination);
-
-		// the note: two slightly detuned saws, a brassy filter swell and a soft vibrato
-		const env = A.createGain();
-		env.gain.setValueAtTime(0, t);
-		env.gain.linearRampToValueAtTime(0.5, t + 0.06);
-		env.gain.setTargetAtTime(0.32, t + 0.06, 0.15);
-		env.gain.setTargetAtTime(0, t + dur - 0.25, 0.12);
-		const lp = A.createBiquadFilter();
-		lp.type = 'lowpass';
-		lp.Q.value = 2;
-		lp.frequency.setValueAtTime(f * 1.5, t);
-		lp.frequency.linearRampToValueAtTime(f * 6, t + 0.08);
-		lp.frequency.setTargetAtTime(f * 3, t + 0.08, 0.2);
-		lp.connect(env).connect(hp);
-		const vib = A.createOscillator();
-		vib.frequency.value = 5.2;
-		const vibAmt = A.createGain();
-		vibAmt.gain.setValueAtTime(0, t);
-		vibAmt.gain.linearRampToValueAtTime(f * 0.008, t + 0.4);
-		vib.connect(vibAmt);
-		for (const det of [-6, 5]) {
-			const o = A.createOscillator();
-			o.type = 'sawtooth';
-			o.frequency.value = f;
-			o.detune.value = det;
-			vibAmt.connect(o.frequency);
-			o.connect(lp);
-			o.start(t);
-			o.stop(t + dur + 0.3);
-		}
-		vib.start(t);
-		vib.stop(t + dur + 0.3);
-
-		// crackle
-		const n = Math.floor(A.sampleRate * dur);
-		const buf = A.createBuffer(1, n, A.sampleRate);
-		const d = buf.getChannelData(0);
-		for (let i = 0; i < n; i++) d[i] = Math.random() < 0.0016 ? (Math.random() * 2 - 1) * 0.6 : (Math.random() * 2 - 1) * 0.015;
-		const crackle = A.createBufferSource();
-		crackle.buffer = buf;
-		const cg = A.createGain();
-		cg.gain.value = 0.5;
-		crackle.connect(cg).connect(hp);
-		crackle.start(t);
+		if (audio.state === 'suspended') audio.resume();
+		if (record || !pressing) return;
+		const buf = await pressing;
+		if (record || !audio) return;
+		level = audio.createGain();
+		level.gain.value = 0;
+		level.connect(audio.destination);
+		record = audio.createBufferSource();
+		record.buffer = buf;
+		record.loop = true;
+		record.playbackRate.value = 0.01;
+		record.connect(level);
+		record.start();
 	};
 
 	const sound = (_now: number) => {
-		play();
-		wob = Math.min(2.2, wob + (reducedMotion ? 0.3 : 1));
+		rpm = Math.min(1, Math.max(rpm, 0.55) + (reducedMotion ? 0.25 : 0.45));
+		wind();
 	};
 
-	const drawHorn = (now: number) => {
-		const [mx, my] = MU.mouth;
-		// the swirls, wobbling about the bell
-		const a = reducedMotion ? 0 : wob;
-		{
-			// music.webp is the sheet without its swirls; they always come from their own layer
-			const [sx, sy, sw, sh] = MU.swirls.box;
+	const hearRecord = (dt: number) => {
+		if (!record || !level || !audio) return;
+		// a wind-up motor: steady-ish, with a little wow, running down slowly
+		const wow = 1 + 0.006 * Math.sin(spin * Math.PI * 2);
+		record.playbackRate.setTargetAtTime(Math.max(0.05, (0.4 + 0.6 * rpm) * wow), audio.currentTime, 0.03);
+		level.gain.setTargetAtTime(clamp((rpm - 0.04) / 0.25, 0, 1) * 0.55, audio.currentTime, 0.05);
+	};
+
+	const drawHorn = (_now: number) => {
+		// the swirls stay as drawn
+		const [sx, sy, sw, sh] = MU.swirls.box;
+		ctx.drawImage(swImg, sx, sy, sw, sh);
+		// the record, turning in its ellipse
+		if (spin !== 0) {
 			ctx.save();
-			ctx.translate(mx, my);
-			ctx.rotate(a * 0.03 * Math.sin(wobT * 7.3));
-			const sc = 1 + a * 0.02 * Math.sin(wobT * 9.1 + 1);
-			ctx.scale(sc, sc);
-			ctx.translate(-mx, -my);
-			ctx.drawImage(swImg, sx, sy, sw, sh);
+			ctx.translate(DISC.cx, DISC.cy);
+			ctx.scale(DISC.rx / R, DISC.ry / R);
+			ctx.rotate(spin * Math.PI * 2);
+			ctx.drawImage(disc, -R, -R);
 			ctx.restore();
 		}
 	};
@@ -448,8 +499,10 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		if (Math.abs(angle) > 1000) angle %= SLIT * 400; // whole walk cycles, so nothing jumps
 		const moving = Math.abs(vel) > 0.5 ? 1 : 0;
 		spinning += (moving - spinning) * Math.min(1, dt * 6);
-		wob *= Math.exp(-dt * 1.5);
-		wobT += dt;
+		rpm *= Math.exp(-dt * 0.18); // runs down over several seconds
+		if (rpm < 0.01) rpm = 0;
+		spin = (spin + rpm * FULL * (reducedMotion ? 0.3 : 1) * dt) % 1000;
+		hearRecord(dt);
 		render(now);
 	};
 
@@ -564,7 +617,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 				for (const [u, v] of pts) write(u, v, nowS());
 			},
 			get state() {
-				return { angle, vel, spinning, strokes: strokes.length, wob };
+				return { angle, vel, spinning, strokes: strokes.length, rpm, spin };
 			},
 		};
 
