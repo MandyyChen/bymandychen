@@ -2,11 +2,10 @@
 // column, a white block tipped on top, and the big brushy black cube balanced on that,
 // with paper scraps poking out of it and a stick tied across its top with string.
 //
-//  click / tap a part   knock it: it and everything balanced on it fall, tumble and
-//                        land on the floor. Once it all lies still, the pieces lift
-//                        back up one by one and balance themselves again.
-//                        Click the fallen pieces to kick them about.
-//  move                  the view turns a little with you, so you can see round it.
+//  move   the table tilts with the cursor, left and right. The block and the cube lean
+//         the other way to keep their balance, swaying a little as they catch it.
+//         Tilt too far and it all comes down; once it lies still, the pieces lift back
+//         up one by one and balance themselves again.
 
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
@@ -28,7 +27,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	const canvas = renderer.domElement;
 	canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;';
 	canvas.setAttribute('role', 'img');
-	canvas.setAttribute('aria-label', 'a balancing sculpture of white blocks and a black cube; click a part to knock it over');
+	canvas.setAttribute('aria-label', 'a balancing sculpture of white blocks and a black cube; move left and right to tilt it');
 	root.appendChild(canvas);
 
 	const scene = new THREE.Scene();
@@ -286,6 +285,9 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	// sculpture puts them (it balances better than real physics would allow); knocked,
 	// they're let go.
 	scene.updateMatrixWorld(true);
+	// the two joints the balance sways about: column into block, block under cube
+	const J1 = blockPivot.getWorldPosition(new THREE.Vector3());
+	const J2 = cubePivot.getWorldPosition(new THREE.Vector3());
 	const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -18, 0) });
 	world.allowSleep = true;
 	world.defaultContactMaterial.friction = 0.55;
@@ -330,6 +332,64 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		makePart(col, [S / 2, H / 2, S / 2], [0, H / 2, 0], 0.9),
 	].reverse();
 
+	// ------------------------------------------------------------------ tilting
+	const ZA = new THREE.Vector3(0, 0, 1);
+	const about = (p: THREE.Vector3, a: number) =>
+		new THREE.Matrix4().makeTranslation(p.x, p.y, p.z).multiply(new THREE.Matrix4().makeRotationAxis(ZA, a)).multiply(new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z));
+	const homeM = parts.map((p) => new THREE.Matrix4().compose(p.home.p, p.home.q, new THREE.Vector3(1, 1, 1)));
+	const MAX_TILT = reducedMotion ? 0.2 : 0.38; // at the screen's edges
+	const FALL_TILT = 0.27; // held past this, it can't hold on
+	let tilt = 0; // the plate, + is anticlockwise as you look at it
+	let tiltV = 0;
+	let tiltA = 0;
+	let over = 0; // how long it has been tilted too far
+	let grace = 1; // eases the tilt back in after it has stacked itself up
+	let held = false; // just stacked up: the table stays level until the cursor moves again
+	const sway = [0, 0]; // the block on the column, the cube on the block
+	const swayV = [0, 0];
+	const tmp = new THREE.Matrix4();
+	const sc = new THREE.Vector3();
+	const pose = () => {
+		const lift = 0.5 * Math.abs(Math.sin(tilt)); // the plate's low edge stays on the table
+		sculpture.position.y = lift;
+		sculpture.rotation.z = tilt;
+		const base = new THREE.Matrix4().makeTranslation(0, lift, 0).multiply(about(new THREE.Vector3(), tilt));
+		const j1 = about(J1, sway[0]);
+		const j2 = about(J2, sway[1]);
+		const ms = [base.clone().multiply(homeM[0]), base.clone().multiply(j1).multiply(homeM[1]), base.clone().multiply(j1).multiply(j2).multiply(homeM[2])];
+		parts.forEach((p, i) => {
+			tmp.copy(ms[i]).decompose(p.obj.position, p.obj.quaternion, sc);
+			p.body.position.set(p.obj.position.x, p.obj.position.y, p.obj.position.z);
+			p.body.quaternion.set(p.obj.quaternion.x, p.obj.quaternion.y, p.obj.quaternion.z, p.obj.quaternion.w);
+		});
+	};
+	const balance = (dt: number) => {
+		if (!held) grace = Math.min(1, grace + dt / 1.2);
+		const want = -aim * MAX_TILT * grace;
+		const prevV = tiltV;
+		tiltV += ((want - tilt) * 28 - tiltV * 9) * dt;
+		tilt += tiltV * dt;
+		tiltA = (tiltV - prevV) / Math.max(dt, 1e-4);
+		// each piece leans against the tilt, a beat late, and the jolt of the table rocks it
+		const lean = [-0.75, -0.45];
+		const k = [70, 45];
+		const c = [5, 3.2];
+		for (let i = 0; i < 2; i++) {
+			const acc = (lean[i] * tilt - sway[i]) * k[i] - swayV[i] * c[i] - tiltA * 0.05 * (i + 1);
+			swayV[i] += acc * dt;
+			sway[i] = clamp(sway[i] + swayV[i] * dt, -0.5, 0.5);
+		}
+		over = Math.abs(tilt) > FALL_TILT ? over + dt : 0;
+		pose();
+		if (over > 0.25) {
+			// it tips toward the low side
+			const side = Math.sign(-tilt);
+			const right = new THREE.Vector3(Math.cos(0.42), 0, -Math.sin(0.42)).multiplyScalar(side);
+			const at = parts[0].obj.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, H * 0.8, 0));
+			knock(0, at, right);
+		}
+	};
+
 	type Mode = 'standing' | 'fallen' | 'restacking';
 	let mode: Mode = 'standing';
 	let still = 0; // how long everything loose has been lying still
@@ -365,13 +425,22 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 
 	const smooth = (t: number) => t * t * (3 - 2 * t);
 	const step = (dt: number) => {
+		if (mode === 'standing') balance(dt);
+		else {
+			// the plate settles flat while the pieces are down
+			tiltV += (-tilt * 28 - tiltV * 9) * dt;
+			tilt += tiltV * dt;
+			sway[0] = sway[1] = swayV[0] = swayV[1] = 0;
+			sculpture.position.y = 0.5 * Math.abs(Math.sin(tilt));
+			sculpture.rotation.z = tilt;
+		}
 		if (mode === 'fallen') {
 			world.step(1 / 60, dt, 4);
 			fallenFor += dt;
-			const quiet = parts.every((p) => p.body.type !== CANNON.Body.DYNAMIC || p.body.sleepState === CANNON.Body.SLEEPING || (p.body.velocity.length() < 0.08 && p.body.angularVelocity.length() < 0.1));
+			const quiet = parts.every((p) => p.body.type !== CANNON.Body.DYNAMIC || p.body.sleepState === CANNON.Body.SLEEPING || (p.body.velocity.length() < 0.15 && p.body.angularVelocity.length() < 0.25));
 			still = quiet ? still + dt : 0;
 			// a breath on the floor, then it puts itself back together
-			if (still > 1.4 || fallenFor > 9) {
+			if (still > 1.2 || fallenFor > 5) {
 				mode = 'restacking';
 				restackT = 0;
 				parts.forEach((p, i) => {
@@ -404,6 +473,9 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 			});
 			if (done) {
 				mode = 'standing';
+				grace = 0;
+				held = true;
+				over = 0;
 				for (const p of parts) {
 					p.body.position.set(p.home.p.x, p.home.p.y, p.home.p.z);
 					p.body.quaternion.set(p.home.q.x, p.home.q.y, p.home.q.z, p.home.q.w);
@@ -413,13 +485,11 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 				}
 			}
 		}
-		shown += (aim - shown) * Math.min(1, dt * 1.5);
 		wide += ((mode === 'fallen' ? 1 : 0) - wide) * Math.min(1, dt * 1.6);
 	};
 
 	// ------------------------------------------------------------------ camera + size
 	let aim = 0; // -1 .. 1, where the hand is across the screen
-	let shown = 0;
 	let wide = 0; // 0 standing .. 1 when it's all on the floor: the view steps back to take it in
 	let w = 1;
 	let h = 1;
@@ -432,7 +502,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		const distH = needH / 2 / Math.tan(fov / 2);
 		const distW = needW / 2 / (Math.tan(fov / 2) * aspect);
 		const dist = Math.max(distH, distW);
-		const az = 0.42 + shown * (reducedMotion ? 0.08 : 0.22); // the view turns a little with you
+		const az = 0.42;
 		const el = 0.2 + wide * 0.18;
 		const look = target.clone();
 		look.y -= wide * 1.0;
@@ -456,48 +526,25 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	resize();
 
 	// ------------------------------------------------------------------ input
-	const ray = new THREE.Raycaster();
-	const ndc = new THREE.Vector2();
-	const baseMeshes: THREE.Object3D[] = [plate, rail, chip, lying, prop];
-	/** which part is under the pointer: its index, -1 for the base, null for nothing */
-	const pick = (cx: number, cy: number) => {
-		const r = canvas.getBoundingClientRect();
-		ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
-		ray.setFromCamera(ndc, camera);
-		const hit = ray.intersectObjects([...parts.map((p) => p.obj), ...baseMeshes], true)[0];
-		if (!hit) return null;
-		let o: THREE.Object3D | null = hit.object;
-		while (o) {
-			const i = parts.findIndex((p) => p.obj === o);
-			if (i >= 0) return { i, point: hit.point };
-			o = o.parent;
-		}
-		return { i: -1, point: hit.point };
-	};
 	const onMove = (ev: PointerEvent) => {
-		aim = clamp((ev.clientX - w / 2) / (w / 2), -1, 1);
-		if (ev.pointerType === 'mouse') canvas.style.cursor = mode !== 'restacking' && pick(ev.clientX, ev.clientY) ? 'pointer' : '';
-	};
-	const onDown = (ev: PointerEvent) => {
-		const got = pick(ev.clientX, ev.clientY);
-		if (!got) return;
-		ev.preventDefault();
-		// the base can't fall, so a knock on it shakes loose everything on it
-		knock(Math.max(0, got.i), got.point, ray.ray.direction.clone());
+		const r = canvas.getBoundingClientRect();
+		aim = clamp((ev.clientX - r.left - r.width / 2) / (r.width / 2), -1, 1);
+		held = false;
 	};
 
 	addEventListener('pointermove', onMove);
-	canvas.addEventListener('pointerdown', onDown);
+	addEventListener('pointerdown', onMove);
 
 	if (import.meta.env.DEV)
 		(window as any).__cube = {
+			aim: (a: number) => (aim = a),
 			knock: (i = 2) => knock(i, parts[i].obj.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, i === 0 ? 0.5 : 0.1, 0)), new THREE.Vector3(-1, 0, -0.3)),
 			/** run the clock forward, for checking without a visible tab */
 			run(sec: number) {
 				for (let t = 0; t < sec; t += 1 / 60) step(1 / 60);
 			},
 			get state() {
-				return { mode, still, parts: parts.map((p) => p.body.position.toArray().map((v) => +v.toFixed(2))) };
+				return { mode, still, tilt, sway: [...sway], parts: parts.map((p) => p.body.position.toArray().map((v) => +v.toFixed(2))) };
 			},
 		};
 
@@ -511,7 +558,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		stop();
 		ro.disconnect();
 		removeEventListener('pointermove', onMove);
-		canvas.removeEventListener('pointerdown', onDown);
+		removeEventListener('pointerdown', onMove);
 		for (const g of geos) g.dispose();
 		for (const m of [foam, foamInside, paper, black, blackIn, stickMat, string, wood, floorMat]) m.dispose();
 		blackTex.dispose();
