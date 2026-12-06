@@ -163,16 +163,10 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 		const H = sf.height;
 		const portrait = W / H < 1.05;
 		const GAP = 90;
-		if (portrait) {
-			// roughly as photographed: the zoetrope on the left, horn above the ink on the right
-			zo.pos = [0, 900];
-			mu.pos = [zo.w + GAP * 0.5, 0];
-			ink.pos = [zo.w + GAP * 0.5 + 10, mu.h + GAP * 0.6];
-		} else {
-			zo.pos = [0, 0];
-			mu.pos = [zo.w + GAP, -40];
-			ink.pos = [zo.w + GAP + mu.w + GAP, 60];
-		}
+		// always side by side, in a row
+		zo.pos = [0, 0];
+		mu.pos = [zo.w + GAP, -40];
+		ink.pos = [zo.w + GAP + mu.w + GAP, 60];
 		let x0 = Infinity;
 		let y0 = Infinity;
 		let x1 = -Infinity;

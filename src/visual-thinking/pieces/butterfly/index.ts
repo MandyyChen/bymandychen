@@ -1,9 +1,11 @@
 // A collage: a meadow painting, a black butterfly cut from paper, a black square with a
-// butterfly-shaped hole, a circuit board, thin white lines like traces.
+// butterfly-shaped hole, a circuit board, thin white lines like traces, and a third
+// meadow butterfly hiding on the circuit board at the bottom.
 //
 //  hover   pass near a butterfly and it lifts off the paper, flutters around the sheet
 //          for a little while, and settles back where it was. The black one leaves meadow
-//          behind; the meadow one leaves an empty hole in the black square.
+//          behind; the meadow one leaves an empty hole in the black square;
+//          the hidden one leaves the circuit board and garden it was lying on.
 //          On a phone, tap near one.
 
 import type { PieceContext } from '../../types';
@@ -84,7 +86,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	});
 	const { canvas, ctx } = surf;
 	canvas.setAttribute('role', 'img');
-	canvas.setAttribute('aria-label', 'a collage of a meadow, a circuit board and two paper butterflies; hover near a butterfly');
+	canvas.setAttribute('aria-label', 'a collage of a meadow, a circuit board and three paper butterflies; hover near a butterfly');
 	const view = (): M => [S, 0, 0, S, ox, oy];
 	const toArt = (cx: number, cy: number): [number, number] => [(cx - ox) / S, (cy - oy) / S];
 
