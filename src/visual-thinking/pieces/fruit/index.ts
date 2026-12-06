@@ -3,8 +3,7 @@
 //  sound   clap, sing, laugh: every burst of sound is a hop, and louder is higher.
 //          Low sounds wake the oranges, blueberries and grapes; high sounds the
 //          strawberries, bananas and limes; a clap wakes everything.
-//  click   the first click asks for the microphone. Clicks also make the fruit
-//          around them hop, which is all there is if the mic is refused.
+//  click   clicks make the fruit around them hop too, which is all there is if the mic is refused.
 //
 // The microphone is only listened to, frame by frame, in this page: nothing is
 // recorded or sent anywhere.
@@ -207,6 +206,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	let analyser: AnalyserNode | null = null;
 	let spectrum: Float32Array<ArrayBuffer> | null = null;
 	let asked = false;
+	let gone = false;
 	const fast = [-100, -100, -100];
 	const slow = [-100, -100, -100];
 	const cooldown = [0, 0, 0];
@@ -219,16 +219,26 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 				audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
 			});
 			audio = new AudioContext();
+			audio.resume().catch(() => {});
 			const src = audio.createMediaStreamSource(stream);
 			analyser = audio.createAnalyser();
 			analyser.fftSize = 1024;
 			analyser.smoothingTimeConstant = 0;
 			src.connect(analyser); // listened to only, never played back or kept
 			spectrum = new Float32Array(analyser.frequencyBinCount);
+			if (gone) throw 0; // moved on to the next piece while the browser was asking
 		} catch {
+			stream?.getTracks().forEach((t) => t.stop());
+			audio?.close();
+			stream = null;
+			audio = null;
+			analyser = null;
 			// refused or no mic: clicking still makes the fruit hop
 		}
 	};
+
+	// ask for the mic as soon as the fruit is on the wall
+	ask();
 
 	function listen(dt: number) {
 		if (!analyser || !spectrum || !audio) return;
@@ -258,7 +268,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	// ------------------------------------------------------------------ clicking
 	const onDown = (ev: PointerEvent) => {
 		ev.preventDefault();
-		ask();
+		if (audio?.state === 'suspended') audio.resume(); // in case the browser held the sound back until a click
 		const [ax, ay] = apply(invert(V), ev.clientX, ev.clientY);
 		const reach = 520;
 		for (const f of fruits) {
@@ -278,6 +288,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	});
 
 	return () => {
+		gone = true;
 		stop();
 		canvas.removeEventListener('pointerdown', onDown);
 		stream?.getTracks().forEach((t) => t.stop());

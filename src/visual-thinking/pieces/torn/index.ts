@@ -5,7 +5,7 @@
 //         gust; when the blowing stops they drift back and settle into their places.
 //         (No mic? Swipe across it for a gust, in the swipe's direction; tap for a puff.)
 //
-// The mic is asked for on the first tap. Nothing is recorded or sent anywhere.
+// The mic is asked for as soon as the collage is on the wall. Nothing is recorded or sent anywhere.
 
 import type { PieceContext } from '../../types';
 import { createSurface, loop, type Surface } from '../../lib/surface';
@@ -110,22 +110,33 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	let bins: Float32Array | null = null;
 	let baseline = 0;
 	let asked = false;
+	let gone = false;
 	const askMic = async () => {
 		if (asked) return;
 		asked = true;
 		try {
 			stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
 			audio = new AudioContext();
+			audio.resume().catch(() => {});
 			const src = audio.createMediaStreamSource(stream);
 			analyser = audio.createAnalyser();
 			analyser.fftSize = 1024;
 			analyser.smoothingTimeConstant = 0.5;
 			src.connect(analyser);
 			bins = new Float32Array(analyser.frequencyBinCount);
+			if (gone) throw 0; // moved on to the next piece while the browser was asking
 		} catch {
+			stream?.getTracks().forEach((t) => t.stop());
+			audio?.close();
+			stream = null;
+			audio = null;
+			analyser = null;
 			// no mic: the swipe and tap still blow
 		}
 	};
+	// ask for the mic as soon as the collage is on the wall
+	askMic();
+
 	const listen = (dt: number) => {
 		if (!analyser || !bins || !audio) return;
 		analyser.getFloatFrequencyData(bins as Float32Array<ArrayBuffer>);
@@ -257,7 +268,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	let press: { id: number; x: number; y: number; lx: number; ly: number; lt: number; at: number; moved: boolean } | null = null;
 	const onDown = (ev: PointerEvent) => {
 		ev.preventDefault();
-		askMic();
+		if (audio?.state === 'suspended') audio.resume(); // in case the browser held the sound back until a click
 		press = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, lx: ev.clientX, ly: ev.clientY, lt: ev.timeStamp, at: ev.timeStamp, moved: false };
 		try {
 			canvas.setPointerCapture(ev.pointerId);
@@ -318,6 +329,7 @@ export async function mount({ root, reducedMotion, assetBase }: PieceContext) {
 	});
 
 	return () => {
+		gone = true;
 		stop();
 		canvas.removeEventListener('pointerdown', onDown);
 		removeEventListener('pointermove', onMove);
