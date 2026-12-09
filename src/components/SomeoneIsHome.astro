@@ -60,23 +60,23 @@ const CAT = {
 				<filter id="twin-halo" x="-50%" y="-50%" width="200%" height="200%">
 					<feGaussianBlur stdDeviation="6" />
 				</filter>
-				<g id="twin-cat">
+				<g id="twin-cat" fill="#141416" stroke="#fff" stroke-width="0.8" paint-order="stroke">
 					<path d={CAT.body} />
 					<circle cx="0" cy="-14.5" r="4.4" />
 					<path d={CAT.ears} />
-					<path class="twin-tail" d={CAT.tail} />
+					<path d={CAT.tail} fill="none" stroke="#141416" stroke-width="2" stroke-linecap="round" />
 				</g>
 				<g id="twin-plant-clay">
-					<ellipse class="twin-leaf" cx="-5.5" cy="-14" rx="3.4" ry="5.2" transform="rotate(-35 -5.5 -14)" />
-					<ellipse class="twin-leaf" cx="5.5" cy="-14" rx="3.4" ry="5.2" transform="rotate(35 5.5 -14)" />
-					<ellipse class="twin-leaf" cx="0" cy="-18" rx="3.2" ry="5.8" />
-					<path class="twin-pot" d="M-6.5 -8 L6.5 -8 L5 0 L-5 0 Z" />
+					<ellipse fill="#25a64a" stroke="#fff" stroke-width="0.8" paint-order="stroke" cx="-5.5" cy="-14" rx="3.4" ry="5.2" transform="rotate(-35 -5.5 -14)" />
+					<ellipse fill="#25a64a" stroke="#fff" stroke-width="0.8" paint-order="stroke" cx="5.5" cy="-14" rx="3.4" ry="5.2" transform="rotate(35 5.5 -14)" />
+					<ellipse fill="#25a64a" stroke="#fff" stroke-width="0.8" paint-order="stroke" cx="0" cy="-18" rx="3.2" ry="5.8" />
+					<path fill="#a85f3a" stroke="#fff" stroke-width="0.8" paint-order="stroke" d="M-6.5 -8 L6.5 -8 L5 0 L-5 0 Z" />
 				</g>
 				<g id="twin-plant-white">
-					<ellipse class="twin-leaf" cx="-5.5" cy="-14" rx="3.4" ry="5.2" transform="rotate(-35 -5.5 -14)" />
-					<ellipse class="twin-leaf" cx="5.5" cy="-14" rx="3.4" ry="5.2" transform="rotate(35 5.5 -14)" />
-					<ellipse class="twin-leaf" cx="0" cy="-18" rx="3.2" ry="5.8" />
-					<path class="twin-pot is-white" d="M-6.5 -8 L6.5 -8 L5 0 L-5 0 Z" />
+					<ellipse fill="#25a64a" stroke="#fff" stroke-width="0.8" paint-order="stroke" cx="-5.5" cy="-14" rx="3.4" ry="5.2" transform="rotate(-35 -5.5 -14)" />
+					<ellipse fill="#25a64a" stroke="#fff" stroke-width="0.8" paint-order="stroke" cx="5.5" cy="-14" rx="3.4" ry="5.2" transform="rotate(35 5.5 -14)" />
+					<ellipse fill="#25a64a" stroke="#fff" stroke-width="0.8" paint-order="stroke" cx="0" cy="-18" rx="3.2" ry="5.8" />
+					<path fill="#f7f6f2" stroke="#ddd" stroke-width="0.5" d="M-6.5 -8 L6.5 -8 L5 0 L-5 0 Z" />
 				</g>
 			</defs>
 
@@ -282,11 +282,10 @@ const CAT = {
 	.twin :global(.twin-light) {
 		fill: url(#twin-glow);
 		opacity: 0;
-		mix-blend-mode: screen;
 		transition: opacity 700ms cubic-bezier(0.22, 1, 0.36, 1);
 	}
 	.twin :global(.twin-window.is-on .twin-light) {
-		opacity: 0.95;
+		opacity: 1;
 		animation: twin-breathe 5s ease-in-out 700ms infinite;
 	}
 
@@ -295,7 +294,7 @@ const CAT = {
 		opacity: 0;
 		transition: opacity 900ms cubic-bezier(0.22, 1, 0.36, 1);
 	}
-	.twin :global(.twin-halo.is-on) { opacity: 0.45; }
+	.twin :global(.twin-halo.is-on) { opacity: 0.6; }
 
 	.twin :global(.twin-frame) { fill: #fdfdfb; }
 	.twin :global(.twin-frame-line) { fill: none; stroke: #e6e3dc; stroke-width: 0.5; }
@@ -321,8 +320,8 @@ const CAT = {
 	.twin :global(.twin-window:focus-visible .twin-hit) { stroke: var(--twin-light); }
 
 	@keyframes twin-breathe {
-		0%, 100% { opacity: 0.95; }
-		50% { opacity: 0.8; }
+		0%, 100% { opacity: 1; }
+		50% { opacity: 0.88; }
 	}
 
 	.twin-caption {
