@@ -9,9 +9,9 @@
    and plants) where they actually sit. */
 
 // Which LED sits behind each cell of the grid, left to right, top to bottom
-// (0 = LED 1). If a click lights the wrong apartment on the real building,
-// reorder this list to match.
-const LED_FOR_CELL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+// (0 = LED 1), matched against the real building on Dec 9. Presence mode fills
+// the building in this same reading order (FILL_ORDER in the api's store.ts).
+const LED_FOR_CELL = [12, 11, 10, 8, 9, 13, 14, 15, 0, 1, 2, 3, 5, 6, 7, 4];
 
 type Resident = { kind: 'cat' | 'plant'; x: number; pot?: 'clay' | 'white'; back?: boolean };
 const RESIDENTS: Record<number, Resident[]> = {
@@ -48,7 +48,7 @@ const CAT = {
 };
 ---
 
-<div class="twin" data-mode="presence">
+<div class="twin" data-mode="presence" data-fill={LED_FOR_CELL.join(',')}>
 	<div class="twin-stage">
 		<svg class="twin-svg" viewBox={`-45 -40 ${W + 90} ${H + 95}`} role="group" aria-label="a miniature white apartment building with sixteen windows">
 			<defs>
@@ -134,6 +134,7 @@ const CAT = {
 	type Building = { active: number; mode: 'presence' | 'interactive'; windows: string };
 
 	const root = document.querySelector<HTMLElement>('.twin')!;
+	const FILL = (root.dataset.fill ?? '').split(',').map(Number); // presence order, as LED numbers
 	const windows = [...root.querySelectorAll<SVGGElement>('.twin-window')];
 	const halos = [...root.querySelectorAll<SVGRectElement>('.twin-halo')];
 	const modeButtons = [...root.querySelectorAll<HTMLButtonElement>('.twin-modes button')];
@@ -227,7 +228,9 @@ const CAT = {
 		b.addEventListener('click', () => {
 			const mode = b.dataset.mode as Building['mode'];
 			if (mode === state.mode) return;
-			const next = mode === 'interactive' ? '0'.repeat(16) : '1'.repeat(Math.min(state.active, 16)).padEnd(16, '0');
+			const bits = Array(16).fill('0');
+			if (mode === 'presence') for (const led of FILL.slice(0, Math.min(state.active, 16))) bits[led] = '1';
+			const next = bits.join('');
 			send({ mode }, { ...state, mode, windows: next });
 		});
 	}
