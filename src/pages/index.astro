@@ -5,8 +5,8 @@ import { Image } from 'astro:assets';
 import Page from '../layouts/Page.astro';
 import SignatureLoader from '../components/SignatureLoader.astro';
 import visualThinkingPreview from '../assets/previews/visual-thinking.webp';
-// your "you're cute" screen from the symposium. swap the path to use another photo as the preview
-import hardwarePreview from '../content/diary/symposium/06.jpeg';
+// the lit building from week 13. swap the path to use another photo as the preview
+import someoneIsHomePreview from '../content/diary/week-13/07.jpg';
 
 // social links under the bio. leave href empty to hide one.
 const SOCIALS = [
@@ -18,7 +18,6 @@ const SOCIALS = [
 
 const PORTFOLIO_URL = 'https://mandyychen.com';
 const CATEGORIES = ['hardware for people', 'visual thinking'];
-const CLICKABLE = new Set(['hardware for people']);
 // folders that open their own page instead of an entry list
 const PAGES: Record<string, string> = { 'visual thinking': '/visual-thinking/' };
 const catId = (c: string) => 'cat-' + c.replace(/\s+/g, '-').toLowerCase();
@@ -78,28 +77,24 @@ const folders = CATEGORIES.map((c) => {
 });
 const misc = rendered.filter(({ e }) => !used.has(e.id));
 
-// square previews on the home page: a folder shows its newest photo,
-// a folder with its own page uses a fixed preview
-// the little note that pops up on a square when you hover it
-const NOTES: Record<string, string> = {
-	'hardware for people': 'documentation',
-	'visual thinking': 'final digital gallery',
-};
-const FIXED_PREVIEWS: Record<string, ImageMetadata> = {
-	'hardware for people': hardwarePreview,
-	'visual thinking': visualThinkingPreview,
-};
-const tiles = folders.map((f) => {
-	const newest = f.list
-		.flatMap(({ photos }) => photos)
-		.find((m) => m.type === 'photo') as { img: ImageMetadata } | undefined;
-	return {
-		label: f.c,
-		note: NOTES[f.c],
-		href: PAGES[f.c] ?? (CLICKABLE.has(f.c) ? `#${f.id}` : undefined),
-		img: FIXED_PREVIEWS[f.c] ?? newest?.img,
-	};
-});
+// the two squares on the home page. order here is left to right.
+// note = the little label that pops up when you hover a square
+const tiles = [
+	{
+		label: 'someone is home',
+		note: 'live installation',
+		href: '/someone-is-home',
+		img: someoneIsHomePreview,
+	},
+	{
+		label: 'visual thinking',
+		note: 'final digital gallery',
+		href: PAGES['visual thinking'],
+		img: visualThinkingPreview,
+	},
+];
+// the text link under the squares
+const DOCS_LINK = { label: 'hardware for people: documentation', href: `#${catId('hardware for people')}` };
 ---
 
 <Page bleed>
@@ -183,6 +178,8 @@ const tiles = folders.map((f) => {
 							})
 						}
 					</ul>
+
+					<a class="cover-docs" href={DOCS_LINK.href}>{DOCS_LINK.label} &rarr;</a>
 				</div>
 			</div>
 		</section>

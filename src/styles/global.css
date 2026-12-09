@@ -416,6 +416,20 @@ a.tile:focus-visible {
 	outline-offset: 4px;
 }
 
+.cover-docs {
+	display: inline-block;
+	margin-top: 2rem;
+	font-size: 1.05rem;
+	color: #555;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.cover-docs:hover,
+.cover-docs:focus-visible {
+	color: #111;
+}
+
 /* ---------- folder (a category's list of entries) ---------- */
 .folder h1 {
 	margin-bottom: 1em;
