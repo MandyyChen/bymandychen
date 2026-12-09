@@ -164,3 +164,5 @@ i'm building it up in four steps:
 4. **live:** the board asks my website how many people are there and lights that many windows. if the internet drops, the windows stay where they were and the tiny orange led on the board turns on, so "can't reach the site" never looks like "nobody's here"
 
 the led test works on the board. my first upload failed with "D0 was not declared" because the arduino ide was set to a generic esp32 instead of the xiao esp32c6. picking the right board fixed it.
+
+*continued in week 13: sixteen windows, two boards, and a twin of the building.*
