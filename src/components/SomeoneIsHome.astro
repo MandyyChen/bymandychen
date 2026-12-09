@@ -11,7 +11,7 @@
 // Which LED sits behind each cell of the grid, left to right, top to bottom
 // (0 = LED 1), matched against the real building on Dec 9. Presence mode fills
 // the building in this same reading order (FILL_ORDER in the api's store.ts).
-const LED_FOR_CELL = [12, 11, 10, 8, 9, 13, 14, 15, 0, 1, 2, 3, 5, 6, 7, 4];
+const LED_FOR_CELL = [12, 11, 10, 8, 9, 15, 14, 13, 0, 1, 2, 3, 5, 6, 7, 4];
 
 type Resident = { kind: 'cat' | 'plant'; x: number; pot?: 'clay' | 'white'; back?: boolean };
 const RESIDENTS: Record<number, Resident[]> = {
