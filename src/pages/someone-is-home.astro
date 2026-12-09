@@ -1,0 +1,37 @@
+---
+import Page from '../layouts/Page.astro';
+import SomeoneIsHome from '../components/SomeoneIsHome.astro';
+---
+
+<Page bleed title="someone is home" description="a miniature apartment building on my shelf whose windows light up for the people on my websites right now. this is its twin.">
+	<main class="sih">
+		<h1>someone is home</h1>
+		<p class="sih-intro">a little apartment building sits on my shelf. each lit window is someone on my websites right now. this is its twin: what lights up here lights up there.</p>
+		<SomeoneIsHome />
+		<p class="sih-back"><a href="/">← back to the diary</a></p>
+	</main>
+</Page>
+
+<style>
+	.sih {
+		max-width: 620px;
+		box-sizing: border-box;
+		margin: 0 auto;
+		padding: 56px 20px 80px;
+		display: grid;
+		gap: 20px;
+		justify-items: center;
+		text-align: center;
+	}
+	h1 {
+		font-size: 28px;
+		font-weight: 500;
+		margin: 0;
+	}
+	.sih-intro {
+		margin: 0 0 12px;
+		max-width: 460px;
+		color: #555;
+	}
+	.sih-back { margin: 24px 0 0; font-size: 14px; color: #555; }
+</style>

@@ -1,0 +1,367 @@
+---
+/* Someone Is Home: the digital twin of the building on my shelf. Same 16
+   windows, same state: both this page and the ESP32 inside the building read
+   https://mandyychen.com/api/presence, so what lights up here lights up there.
+
+   Drawn from the real thing, in millimetres: a white foam board facade 200 mm
+   wide, a 4 × 4 grid of raised 44 mm frames with 36 mm openings into black
+   compartments, a plain lobby underneath, and the residents (3D-printed cats
+   and plants) where they actually sit. */
+
+// Which LED sits behind each cell of the grid, left to right, top to bottom
+// (0 = LED 1). If a click lights the wrong apartment on the real building,
+// reorder this list to match.
+const LED_FOR_CELL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+
+type Resident = { kind: 'cat' | 'plant'; x: number; pot?: 'clay' | 'white'; back?: boolean };
+const RESIDENTS: Record<number, Resident[]> = {
+	0: [{ kind: 'plant', x: 9, pot: 'clay' }],
+	1: [{ kind: 'cat', x: 14, back: true }],
+	3: [{ kind: 'plant', x: 27, pot: 'clay' }],
+	5: [{ kind: 'plant', x: 25, pot: 'white' }],
+	9: [{ kind: 'plant', x: 12, pot: 'clay' }],
+	11: [{ kind: 'plant', x: 22, pot: 'clay' }],
+};
+
+const W = 200;
+const FRAME = 44;
+const OPENING = 36;
+const GAP = 3;
+const SIDE = (W - (4 * FRAME + 3 * GAP)) / 2;
+const TOP = 8;
+const GRID_BOTTOM = TOP + 4 * FRAME + 3 * GAP;
+const H = GRID_BOTTOM + 54;
+const DEPTH = 14;
+const IN = (FRAME - OPENING) / 2;
+
+const cells = LED_FOR_CELL.map((led, cell) => {
+	const x = SIDE + (cell % 4) * (FRAME + GAP);
+	const y = TOP + Math.floor(cell / 4) * (FRAME + GAP);
+	return { led, cell, x, y, ox: x + IN, oy: y + IN, residents: RESIDENTS[cell] ?? [] };
+});
+const sill = cells[11];
+
+const CAT = {
+	body: 'M-6.5 0 C-7.5 -6 -6 -10.5 -3 -12 L3 -12 C6 -10.5 7.5 -6 6.5 0 Z',
+	ears: 'M-4 -16.5 L-3.4 -21.5 L-0.6 -18.3 Z M4 -16.5 L3.4 -21.5 L0.6 -18.3 Z',
+	tail: 'M5.5 -1 C11 -0.5 12.5 -5 10 -8.5',
+};
+---
+
+<div class="twin" data-mode="presence">
+	<div class="twin-stage">
+		<svg class="twin-svg" viewBox={`-45 -40 ${W + 90} ${H + 95}`} role="group" aria-label="a miniature white apartment building with sixteen windows">
+			<defs>
+				<radialGradient id="twin-glow" cx="50%" cy="60%" r="75%">
+					<stop offset="0%" style="stop-color: var(--twin-light-core)" />
+					<stop offset="60%" style="stop-color: var(--twin-light)" />
+					<stop offset="100%" style="stop-color: var(--twin-light-edge)" />
+				</radialGradient>
+				<filter id="twin-halo" x="-50%" y="-50%" width="200%" height="200%">
+					<feGaussianBlur stdDeviation="6" />
+				</filter>
+				<g id="twin-cat">
+					<path d={CAT.body} />
+					<circle cx="0" cy="-14.5" r="4.4" />
+					<path d={CAT.ears} />
+					<path class="twin-tail" d={CAT.tail} />
+				</g>
+				<g id="twin-plant-clay">
+					<ellipse class="twin-leaf" cx="-5.5" cy="-14" rx="3.4" ry="5.2" transform="rotate(-35 -5.5 -14)" />
+					<ellipse class="twin-leaf" cx="5.5" cy="-14" rx="3.4" ry="5.2" transform="rotate(35 5.5 -14)" />
+					<ellipse class="twin-leaf" cx="0" cy="-18" rx="3.2" ry="5.8" />
+					<path class="twin-pot" d="M-6.5 -8 L6.5 -8 L5 0 L-5 0 Z" />
+				</g>
+				<g id="twin-plant-white">
+					<ellipse class="twin-leaf" cx="-5.5" cy="-14" rx="3.4" ry="5.2" transform="rotate(-35 -5.5 -14)" />
+					<ellipse class="twin-leaf" cx="5.5" cy="-14" rx="3.4" ry="5.2" transform="rotate(35 5.5 -14)" />
+					<ellipse class="twin-leaf" cx="0" cy="-18" rx="3.2" ry="5.8" />
+					<path class="twin-pot is-white" d="M-6.5 -8 L6.5 -8 L5 0 L-5 0 Z" />
+				</g>
+			</defs>
+
+			<path d={`M-38 ${H} L${W + 38} ${H} L${W + 30} ${H + 40} L-30 ${H + 40} Z`} class="twin-base" />
+			<ellipse cx={W / 2 + 6} cy={H + 2} rx={W / 2 + 10} ry="5" class="twin-shadow" />
+
+			{cells.map((c) => (
+				<rect class="twin-halo" data-led={c.led} x={c.x - 5} y={c.y - 5} width={FRAME + 10} height={FRAME + 10} filter="url(#twin-halo)" />
+			))}
+
+			<path d={`M${W} 0 L${W + DEPTH} -8 L${W + DEPTH} ${H - 6} L${W} ${H} Z`} class="twin-side" />
+			<path d={`M0 0 L${DEPTH} -8 L${W + DEPTH} -8 L${W} 0 Z`} class="twin-roof" />
+			<rect x="0" y="0" width={W} height={H} class="twin-board" />
+			<line x1="0" y1={GRID_BOTTOM + 5} x2={W} y2={GRID_BOTTOM + 5} class="twin-seam" />
+
+			{cells.map((c) => (
+				<g class="twin-window" data-led={c.led} role="button" tabindex="0" aria-pressed="false" aria-label={`window ${c.led + 1}`}>
+					<rect x={c.ox} y={c.oy} width={OPENING} height={OPENING} class="twin-room" />
+					<path d={`M${c.ox} ${c.oy + OPENING} L${c.ox + 5} ${c.oy + OPENING - 9} L${c.ox + OPENING} ${c.oy + OPENING - 9} L${c.ox + OPENING} ${c.oy + OPENING} Z`} class="twin-floor" />
+					<path d={`M${c.ox} ${c.oy} L${c.ox + 5} ${c.oy + 4} L${c.ox + 5} ${c.oy + OPENING - 9} L${c.ox} ${c.oy + OPENING} Z`} class="twin-wall" />
+					<rect x={c.ox} y={c.oy} width={OPENING} height={OPENING} class="twin-light" />
+					{c.residents.map((r) => (
+						<use
+							href={r.kind === 'cat' ? '#twin-cat' : `#twin-plant-${r.pot ?? 'clay'}`}
+							class={r.kind === 'cat' ? (r.back ? 'twin-res twin-cat is-back' : 'twin-res twin-cat') : 'twin-res'}
+							transform={`translate(${c.ox + r.x} ${c.oy + OPENING - (r.back ? 8 : 1.5)}) scale(${r.kind === 'cat' ? 0.6 : 0.66})`}
+						/>
+					))}
+					<path fill-rule="evenodd" d={`M${c.x} ${c.y} h${FRAME} v${FRAME} h-${FRAME} Z M${c.ox} ${c.oy} v${OPENING} h${OPENING} v-${OPENING} Z`} class="twin-frame" />
+					<rect x={c.x + 1.6} y={c.y + 1.6} width={FRAME - 3.2} height={FRAME - 3.2} class="twin-frame-line" />
+					<rect x={c.x} y={c.y} width={FRAME} height={FRAME} rx="1" class="twin-hit" />
+				</g>
+			))}
+
+			<use href="#twin-cat" class="twin-res twin-cat twin-sill" transform={`translate(${sill.x + 3} ${sill.y + FRAME - 4}) scale(0.72)`} />
+			<use href="#twin-plant-clay" class="twin-res" transform={`translate(62 ${H - 1}) scale(0.8)`} />
+			<use href="#twin-plant-clay" class="twin-res" transform={`translate(132 ${H - 1}) scale(0.8)`} />
+			<use href="#twin-cat" class="twin-res twin-cat" transform={`translate(146 ${H - 1}) scale(0.78)`} />
+		</svg>
+	</div>
+
+	<div class="twin-caption">
+		<div class="twin-modes" role="radiogroup" aria-label="mode">
+			<button type="button" role="radio" data-mode="presence" aria-checked="true">presence</button>
+			<button type="button" role="radio" data-mode="interactive" aria-checked="false">play</button>
+		</div>
+		<p class="twin-status" aria-live="polite">knocking…</p>
+		<p class="twin-note"></p>
+	</div>
+</div>
+
+<script>
+	const API = 'https://mandyychen.com/api/presence';
+	const POLL_MS = 2000;
+	type Building = { active: number; mode: 'presence' | 'interactive'; windows: string };
+
+	const root = document.querySelector<HTMLElement>('.twin')!;
+	const windows = [...root.querySelectorAll<SVGGElement>('.twin-window')];
+	const halos = [...root.querySelectorAll<SVGRectElement>('.twin-halo')];
+	const modeButtons = [...root.querySelectorAll<HTMLButtonElement>('.twin-modes button')];
+	const statusEl = root.querySelector<HTMLElement>('.twin-status')!;
+	const noteEl = root.querySelector<HTMLElement>('.twin-note')!;
+
+	let state: Building = { active: 0, mode: 'presence', windows: '0'.repeat(16) };
+	let loaded = false;
+	let offline = false;
+	let version = 0; // bumps on every local change, so stale polls are ignored
+
+	function render() {
+		root.dataset.mode = state.mode;
+		for (const w of windows) {
+			const on = state.windows[Number(w.dataset.led)] === '1';
+			w.classList.toggle('is-on', on);
+			w.setAttribute('aria-pressed', String(on));
+			w.setAttribute('aria-label', `window ${Number(w.dataset.led) + 1}, ${on ? 'lit' : 'dark'}`);
+		}
+		for (const h of halos) h.classList.toggle('is-on', state.windows[Number(h.dataset.led)] === '1');
+		for (const b of modeButtons) b.setAttribute('aria-checked', String(b.dataset.mode === state.mode));
+
+		const others = Math.max(0, state.active - 1); // you're one of the visitors
+		statusEl.textContent = offline
+			? 'the building is out of reach right now.'
+			: !loaded
+				? 'knocking…'
+				: state.mode === 'interactive'
+					? 'the lights are yours. everyone here sees what you switch on.'
+					: state.active <= 1
+						? "it's just you. one window is lit for you."
+						: `you and ${others} ${others === 1 ? 'other person are' : 'other people are'} home.`;
+		noteEl.textContent =
+			state.mode === 'interactive'
+				? 'click a window to switch on a light in the real building. after a minute and a half of quiet, it goes back to counting visitors.'
+				: 'each lit window is someone on my websites right now. click any window to take over the lights.';
+	}
+
+	async function poll() {
+		const asked = version;
+		try {
+			const res = await fetch(API, { cache: 'no-store' });
+			if (!res.ok) throw new Error(String(res.status));
+			const next = (await res.json()) as Building;
+			if (asked === version) state = next;
+			loaded = true;
+			offline = false;
+		} catch {
+			offline = true;
+		}
+		render();
+	}
+
+	async function send(body: object, optimistic: Building) {
+		version++;
+		state = optimistic;
+		render();
+		try {
+			// text/plain keeps this a "simple" request: no CORS preflight
+			const res = await fetch(`${API}/windows`, { method: 'POST', body: JSON.stringify(body) });
+			if (res.ok) {
+				version++;
+				state = (await res.json()) as Building;
+				render();
+			}
+		} catch {
+			// the next poll will put things right
+		}
+	}
+
+	function toggle(led: number) {
+		// From presence mode, the first click starts from a dark building.
+		const base = state.mode === 'interactive' ? state.windows : '0'.repeat(16);
+		const on = base[led] !== '1';
+		const next = base.slice(0, led) + (on ? '1' : '0') + base.slice(led + 1);
+		send({ window: led, on }, { ...state, mode: 'interactive', windows: next });
+	}
+
+	for (const w of windows) {
+		const led = Number(w.dataset.led);
+		w.addEventListener('click', () => toggle(led));
+		w.addEventListener('keydown', (e) => {
+			if (e.key === 'Enter' || e.key === ' ') {
+				e.preventDefault();
+				toggle(led);
+			}
+		});
+	}
+
+	for (const b of modeButtons) {
+		b.addEventListener('click', () => {
+			const mode = b.dataset.mode as Building['mode'];
+			if (mode === state.mode) return;
+			const next = mode === 'interactive' ? '0'.repeat(16) : '1'.repeat(Math.min(state.active, 16)).padEnd(16, '0');
+			send({ mode }, { ...state, mode, windows: next });
+		});
+	}
+
+	render();
+	poll();
+	setInterval(() => {
+		if (document.visibilityState === 'visible') poll();
+	}, POLL_MS);
+</script>
+
+<style>
+	.twin {
+		/* the window light. One place to change it if the real LEDs look different. */
+		--twin-light-core: #fff7dc;
+		--twin-light: #ffd889;
+		--twin-light-edge: #f0ad4c;
+
+		display: grid;
+		gap: 28px;
+		justify-items: center;
+	}
+
+	.twin-stage {
+		width: 100%;
+		max-width: 560px;
+		aspect-ratio: 290 / 342;
+		border-radius: 20px;
+		background:
+			radial-gradient(110% 60% at 50% 100%, #2b2c3b 0%, transparent 70%),
+			linear-gradient(#0f1019, #1c1d29);
+		overflow: hidden;
+	}
+
+	.twin-svg {
+		display: block;
+		width: 100%;
+		height: 100%;
+	}
+
+	.twin :global(.twin-base) { fill: #e9e7e2; }
+	.twin :global(.twin-shadow) { fill: #000; opacity: 0.18; }
+	.twin :global(.twin-board) { fill: #f4f3ef; }
+	.twin :global(.twin-side) { fill: #d9d7d1; }
+	.twin :global(.twin-roof) { fill: #ebe9e4; }
+	.twin :global(.twin-seam) { stroke: #e2dfd8; stroke-width: 0.5; }
+
+	.twin :global(.twin-room) { fill: #0c0c0e; }
+	.twin :global(.twin-floor) { fill: #1b1b1f; }
+	.twin :global(.twin-wall) { fill: #141417; }
+
+	.twin :global(.twin-light) {
+		fill: url(#twin-glow);
+		opacity: 0;
+		mix-blend-mode: screen;
+		transition: opacity 700ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	.twin :global(.twin-window.is-on .twin-light) {
+		opacity: 0.95;
+		animation: twin-breathe 5s ease-in-out 700ms infinite;
+	}
+
+	.twin :global(.twin-halo) {
+		fill: var(--twin-light);
+		opacity: 0;
+		transition: opacity 900ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	.twin :global(.twin-halo.is-on) { opacity: 0.45; }
+
+	.twin :global(.twin-frame) { fill: #fdfdfb; }
+	.twin :global(.twin-frame-line) { fill: none; stroke: #e6e3dc; stroke-width: 0.5; }
+
+	/* printed residents with a thin white edge, like the real ones */
+	.twin :global(.twin-res) { paint-order: stroke; stroke: #fff; stroke-width: 1.1; stroke-linejoin: round; }
+	.twin :global(.twin-cat) { fill: #141416; }
+	.twin :global(.twin-tail) { fill: none; stroke: #141416; stroke-width: 2; stroke-linecap: round; }
+	.twin :global(.twin-cat.is-back) { opacity: 0.75; stroke: none; }
+	.twin :global(.twin-leaf) { fill: #25a64a; }
+	.twin :global(.twin-pot) { fill: #a85f3a; }
+	.twin :global(.twin-pot.is-white) { fill: #f7f6f2; }
+	.twin :global(.twin-sill) { pointer-events: none; }
+
+	.twin :global(.twin-hit) {
+		fill: transparent;
+		stroke: transparent;
+		stroke-width: 1.4;
+		transition: stroke 140ms;
+	}
+	.twin :global(.twin-window) { cursor: pointer; outline: none; }
+	.twin :global(.twin-window:hover .twin-hit),
+	.twin :global(.twin-window:focus-visible .twin-hit) { stroke: var(--twin-light); }
+
+	@keyframes twin-breathe {
+		0%, 100% { opacity: 0.95; }
+		50% { opacity: 0.8; }
+	}
+
+	.twin-caption {
+		display: grid;
+		gap: 10px;
+		justify-items: center;
+		text-align: center;
+		max-width: 440px;
+	}
+
+	.twin-modes {
+		display: inline-flex;
+		gap: 4px;
+		padding: 4px;
+		border-radius: 999px;
+		background: #f2f2f2;
+	}
+	.twin-modes button {
+		font: inherit;
+		font-size: 14px;
+		padding: 6px 16px;
+		border: 0;
+		border-radius: 999px;
+		background: transparent;
+		color: #555;
+		cursor: pointer;
+		transition: background 240ms, color 240ms;
+	}
+	.twin-modes button[aria-checked='true'] {
+		background: #fff;
+		color: #111;
+		box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+	}
+
+	.twin-status { font-size: 17px; margin: 4px 0 0; }
+	.twin-note { font-size: 14px; color: #555; margin: 0; min-height: 3em; }
+
+	@media (prefers-reduced-motion: reduce) {
+		.twin :global(.twin-light), .twin :global(.twin-halo) { transition-duration: 1ms; }
+		.twin :global(.twin-window.is-on .twin-light) { animation: none; }
+	}
+</style>
