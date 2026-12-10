@@ -111,4 +111,3 @@ i learned a lot about fabrication: building the structure, the compartments, and
 - hardware: seeed studio xiao esp32c6 and xiao nrf52840, programmed in the arduino ide.
 - website: a next.js api on vercel, upstash redis, and astro for this site and the twin.
 - references: lit-up miniature apartment models (in my [week 11](#week-11) references).
-- this write-up was drafted with claude from my notes and my answers about the presentation.
