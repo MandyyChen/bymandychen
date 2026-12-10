@@ -73,9 +73,11 @@ presence is about being noticed without doing anything. play lets you knock.
 |---|---|
 | sixteen leds across two boards, talking over uart | tested |
 | website presence tracking (both of my sites) | live |
-| the digital twin, presence and play | live on this site, tested in the browser |
-| live visitor data lighting the sixteen windows | code written, not yet tested on the building |
-| clicks on the twin lighting the real windows | code written, not yet tested on the building |
-| leds installed in their compartments, electronics hidden behind the building | in progress |
+| the digital twin, presence and play | live on this site |
+| live visitor data lighting the sixteen windows | worked in class |
+| clicks on the twin lighting the real windows | worked in class |
+| leds installed in their compartments, electronics hidden behind the building | finished |
+
+i presented on december 9 and everything worked. the [final write-up](#final) has the demo, the critique and what's next.
 
 code, circuit notes and the twin: [github.com/MandyyChen/someone-is-home](https://github.com/MandyyChen/someone-is-home)
